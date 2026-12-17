@@ -1,0 +1,43 @@
+# Build
+build/
+out/
+cmake-build-*/
+compile_commands.json
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+
+# Node
+node_modules/
+dashboard/frontend/dist/
+
+# Data and models. Keep the directory markers.
+datasets/raw/**
+datasets/processed/**
+!datasets/raw/.gitkeep
+!datasets/processed/.gitkeep
+models/**
+!models/.gitkeep
+
+# Downloaded native teacher engine (not redistributed)
+stockfish/native/
+
+# Reference clones stay out of the source tree.
+third_party/
+tools/cutechess/
+
+# Local environment
+.env
+.env.*
+*.log
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/

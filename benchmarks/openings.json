@@ -1,0 +1,22 @@
+{
+  "name": "NEXUS compact opening suite v1",
+  "source": "Locally authored deterministic UCI move sequences; no external game data.",
+  "openings": [
+    {
+      "name": "Starting position",
+      "moves": []
+    },
+    {
+      "name": "Open game",
+      "moves": ["e2e4", "e7e5", "g1f3", "b8c6"]
+    },
+    {
+      "name": "Queen's pawn",
+      "moves": ["d2d4", "d7d5", "c2c4", "e7e6"]
+    },
+    {
+      "name": "English",
+      "moves": ["c2c4", "e7e5", "b1c3", "g8f6"]
+    }
+  ]
+}

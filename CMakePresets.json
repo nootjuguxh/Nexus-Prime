@@ -1,0 +1,28 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 24,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "windows-gcc-release",
+      "displayName": "Windows GCC 14 Release",
+      "description": "Release build with the MSYS2 UCRT64 GCC already installed on this HP Elite Dragonfly.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "C:/msys64/ucrt64/bin/g++.exe",
+        "CMAKE_MAKE_PROGRAM": "C:/Users/Administrator/AppData/Local/Microsoft/WinGet/Links/ninja.exe"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "windows-gcc-release",
+      "configurePreset": "windows-gcc-release"
+    }
+  ]
+}
