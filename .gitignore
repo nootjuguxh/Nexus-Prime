@@ -64,6 +64,8 @@ benchmarks/openings/*.pgn
 *.log
 .env
 .env.*
+config.json
+docs/_fastchess_help.txt
 
 # OS and editors
 .DS_Store
