@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [v6-dev, main]
+  pull_request:
+    branches: [v6-dev, main]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++ python3
+
+      - name: Configure portable Release
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNEXUS_NATIVE=OFF
+
+      - name: Build
+        run: cmake --build build
+
+      - name: CTest
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Perft spot checks
+        run: |
+          startpos=$(./build/nexus --perft 5 | awk '{print $4}')
+          pos3=$(./build/nexus --perft 5 "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1" | awk '{print $4}')
+          echo "startpos d5: $startpos"
+          echo "position3 d5: $pos3"
+          test "$startpos" = "4865609"
+          test "$pos3" = "674624"
+
+      - name: Docs consistency
+        run: python3 scripts/ci_docs_consistency.py

@@ -50,6 +50,15 @@ stockfish/*.wasm
 third_party/
 tools/cutechess/
 
+# V6 local tooling, books, tablebases, and rebuild worktrees
+.worktrees/
+data/
+tools/fastchess/
+tools/rating/
+benchmarks/openings/*.zip
+benchmarks/openings/*.epd
+benchmarks/openings/*.pgn
+
 # Local archives, logs, and environment
 *.zip
 *.log
