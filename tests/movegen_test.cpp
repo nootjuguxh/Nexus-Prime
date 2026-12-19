@@ -45,6 +45,14 @@ int main() {
         return true;
     };
 
+    const auto incremental_eval_matches_recompute = [](const Position& pos) {
+        Position recomputed = pos;
+        recomputed.recompute_bitboards();
+        return recomputed.material_score == pos.material_score &&
+               recomputed.pst_score == pos.pst_score &&
+               recomputed.non_pawn_material == pos.non_pawn_material;
+    };
+
     // 1. Startpos perft
     Position start = start_position();
     expect(perft(start, 1) == 20ULL, "startpos perft 1");
@@ -52,12 +60,14 @@ int main() {
     expect(perft(start, 3) == 8902ULL, "startpos perft 3");
     expect(perft(start, 4) == 197281ULL, "startpos perft 4");
     expect(start.zobrist_key == compute_zobrist(start), "startpos zobrist preserved after perft");
+    expect(incremental_eval_matches_recompute(start), "startpos incremental eval preserved after perft");
 
     // 2. Kiwipete perft (castling, promotions, captures, pins)
     Position kiwipete = parse_fen("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
     expect(perft(kiwipete, 1) == 48ULL, "kiwipete perft 1");
     expect(perft(kiwipete, 2) == 2039ULL, "kiwipete perft 2");
     expect(perft(kiwipete, 3) == 97862ULL, "kiwipete perft 3");
+    expect(incremental_eval_matches_recompute(kiwipete), "kiwipete incremental eval preserved after perft");
     expect(tactical_generation_matches_full_legal_moves(start), "tactical startpos moves match full legal generation");
     expect(tactical_generation_matches_full_legal_moves(kiwipete), "tactical Kiwipete moves preserve pins and captures");
     expect(tactical_generation_matches_full_legal_moves(
@@ -76,12 +86,25 @@ int main() {
     expect(perft(pos3, 2) == 191ULL, "pos3 perft 2");
     expect(perft(pos3, 3) == 2812ULL, "pos3 perft 3");
     expect(perft(pos3, 4) == 43238ULL, "pos3 perft 4");
+    expect(perft(pos3, 5) == 674624ULL, "pos3 perft 5 (en passant check evasion)");
+
+    // En passant captures a checking pawn while the landing square is not on
+    // the check ray; the moved pawn must be validated by simulation.
+    Position ep_evasion = parse_fen("8/8/3p4/1Pp3kr/1K3R2/8/4P1P1/8 w - c6 0 3");
+    MoveList ep_moves;
+    generate_legal_moves(ep_evasion, ep_moves);
+    bool has_ep_evasion = false;
+    for (Move m : ep_moves) {
+        if (move_to_string(m) == "b5c6") has_ep_evasion = true;
+    }
+    expect(has_ep_evasion, "en passant capture of checker is legal");
 
     // 4. Position 4 (promotions & castling)
     Position pos4 = parse_fen("r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1");
     expect(perft(pos4, 1) == 6ULL, "pos4 perft 1");
     expect(perft(pos4, 2) == 264ULL, "pos4 perft 2");
     expect(perft(pos4, 3) == 9467ULL, "pos4 perft 3");
+    expect(incremental_eval_matches_recompute(pos4), "pos4 incremental eval preserved after promotions and captures");
 
     // 5. Check, checkmate, stalemate
     Position mate_pos = parse_fen("rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3");

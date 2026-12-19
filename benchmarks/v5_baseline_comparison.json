@@ -1,0 +1,319 @@
+{
+  "movetime_ms": 1000,
+  "runs_per_cell": 2,
+  "positions": {
+    "startpos": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "kiwipete": "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+    "midgame": "r1bq1rk1/pp2bppp/2n1pn2/3p4/3P4/2N1PN2/PP3PPP/R1BQKB1R w KQ - 0 1"
+  },
+  "results": {
+    "NEXUS-V5": {
+      "startpos": {
+        "runs": [
+          {
+            "depth": 14,
+            "nodes": 1543168,
+            "nps": 1543168,
+            "score_cp": 36,
+            "pv": "b1c3 d7d5 g1f3 d5d4 c3e4 b8c6 e2e3 e7e5 e3d4 e5d4 f1b5 g8f6 d1e2 c8e6",
+            "bestmove": "b1c3"
+          },
+          {
+            "depth": 14,
+            "nodes": 1598464,
+            "nps": 1598464,
+            "score_cp": 36,
+            "pv": "b1c3 d7d5 g1f3 d5d4 c3e4 b8c6 e2e3 e7e5 e3d4 e5d4 f1b5 g8f6 d1e2 c8e6",
+            "bestmove": "b1c3"
+          }
+        ],
+        "avg_nps": 1570816,
+        "avg_nodes": 1570816,
+        "max_depth": 14,
+        "score_cp_last": 36,
+        "bestmove_last": "b1c3"
+      },
+      "kiwipete": {
+        "runs": [
+          {
+            "depth": 11,
+            "nodes": 1352704,
+            "nps": 1352704,
+            "score_cp": -11,
+            "pv": "e2a6 e6d5 c3d5 b6d5 a6b7 e7e5 b7a8 h3g2 f3g2 e5b2 a1d1",
+            "bestmove": "e2a6"
+          },
+          {
+            "depth": 11,
+            "nodes": 1530880,
+            "nps": 1530880,
+            "score_cp": -11,
+            "pv": "e2a6 e6d5 c3d5 b6d5 a6b7 e7e5 b7a8 h3g2 f3g2 e5b2 a1d1",
+            "bestmove": "e2a6"
+          }
+        ],
+        "avg_nps": 1441792,
+        "avg_nodes": 1441792,
+        "max_depth": 11,
+        "score_cp_last": -11,
+        "bestmove_last": "e2a6"
+      },
+      "midgame": {
+        "runs": [
+          {
+            "depth": 13,
+            "nodes": 1388544,
+            "nps": 1388544,
+            "score_cp": -22,
+            "pv": "f1d3 d8b6 e1g1 c8d7 f3e5 f8c8 d1c2 c6e5 d4e5 f6e4 d3e4 d5e4 c2e4",
+            "bestmove": "f1d3"
+          },
+          {
+            "depth": 13,
+            "nodes": 1354752,
+            "nps": 1354752,
+            "score_cp": -22,
+            "pv": "f1d3 d8b6 e1g1 c8d7 f3e5 f8c8 d1c2 c6e5 d4e5 f6e4 d3e4 d5e4 c2e4",
+            "bestmove": "f1d3"
+          }
+        ],
+        "avg_nps": 1371648,
+        "avg_nodes": 1371648,
+        "max_depth": 13,
+        "score_cp_last": -22,
+        "bestmove_last": "f1d3"
+      }
+    },
+    "NEXUS-0.4.0": {
+      "startpos": {
+        "runs": [
+          {
+            "depth": 12,
+            "nodes": 583680,
+            "nps": 583096,
+            "score_cp": 31,
+            "pv": "b1c3 d7d5 g1f3 d5d4 c3e4 b8c6 e2e3 c8g4 f1d3 c6e5 d3b5 c7c6 e3d4",
+            "bestmove": "b1c3"
+          },
+          {
+            "depth": 12,
+            "nodes": 539648,
+            "nps": 539648,
+            "score_cp": 31,
+            "pv": "b1c3 d7d5 g1f3 d5d4 c3e4 b8c6 e2e3 c8g4 f1d3 c6e5 d3b5 c7c6 e3d4",
+            "bestmove": "b1c3"
+          }
+        ],
+        "avg_nps": 561372,
+        "avg_nodes": 561664,
+        "max_depth": 12,
+        "score_cp_last": 31,
+        "bestmove_last": "b1c3"
+      },
+      "kiwipete": {
+        "runs": [
+          {
+            "depth": 9,
+            "nodes": 444416,
+            "nps": 443528,
+            "score_cp": -6,
+            "pv": "e2a6 e6d5 c3b5 e7e5 d2f4 e5b2 b5c7 e8f8 e1g1 d5e4",
+            "bestmove": "e2a6"
+          },
+          {
+            "depth": 9,
+            "nodes": 387072,
+            "nps": 386685,
+            "score_cp": -6,
+            "pv": "e2a6 e6d5 c3b5 e7e5 d2f4 e5b2 b5c7 e8f8 e1g1 d5e4",
+            "bestmove": "e2a6"
+          }
+        ],
+        "avg_nps": 415106,
+        "avg_nodes": 415744,
+        "max_depth": 9,
+        "score_cp_last": -6,
+        "bestmove_last": "e2a6"
+      },
+      "midgame": {
+        "runs": [
+          {
+            "depth": 11,
+            "nodes": 492544,
+            "nps": 492051,
+            "score_cp": -34,
+            "pv": "f1d3 e7d6 e1f1 c6b4 d3e2 d8e7 f1g1 c8d7 c3b5 d7b5 e2b5",
+            "bestmove": "f1d3"
+          },
+          {
+            "depth": 11,
+            "nodes": 544768,
+            "nps": 544768,
+            "score_cp": -34,
+            "pv": "f1d3 e7d6 e1f1 c6b4 d3e2 d8e7 f1g1 c8d7 c3b5 d7b5 e2b5",
+            "bestmove": "f1d3"
+          }
+        ],
+        "avg_nps": 518410,
+        "avg_nodes": 518656,
+        "max_depth": 11,
+        "score_cp_last": -34,
+        "bestmove_last": "f1d3"
+      }
+    },
+    "NEXUS-0.3.0-V3": {
+      "startpos": {
+        "runs": [
+          {
+            "depth": 12,
+            "nodes": 780288,
+            "nps": 778730,
+            "score_cp": 29,
+            "pv": "e2e4 g8f6 b1c3 b8c6",
+            "bestmove": "e2e4"
+          },
+          {
+            "depth": 11,
+            "nodes": 688128,
+            "nps": 686754,
+            "score_cp": 17,
+            "pv": "e2e4 b8c6 b1c3 g8f6 g1f3 e7e5 f1c4 f8b4 f3g5 b4c3 c4f7",
+            "bestmove": "e2e4"
+          }
+        ],
+        "avg_nps": 732742,
+        "avg_nodes": 734208,
+        "max_depth": 12,
+        "score_cp_last": 17,
+        "bestmove_last": "e2e4"
+      },
+      "kiwipete": {
+        "runs": [
+          {
+            "depth": 8,
+            "nodes": 649216,
+            "nps": 647920,
+            "score_cp": -19,
+            "pv": "d5e6 a6e2 e6f7 e8d8 e1e2 h3g2 f3g2 e7e5 f2f4",
+            "bestmove": "d5e6"
+          },
+          {
+            "depth": 8,
+            "nodes": 649216,
+            "nps": 647920,
+            "score_cp": -19,
+            "pv": "d5e6 a6e2 e6f7 e8d8 e1e2 h3g2 f3g2 e7e5 f2f4",
+            "bestmove": "d5e6"
+          }
+        ],
+        "avg_nps": 647920,
+        "avg_nodes": 649216,
+        "max_depth": 8,
+        "score_cp_last": -19,
+        "bestmove_last": "d5e6"
+      },
+      "midgame": {
+        "runs": [
+          {
+            "depth": 11,
+            "nodes": 643072,
+            "nps": 641788,
+            "score_cp": -12,
+            "pv": "f1d3 a7a6 e1g1 c8d7 a2a3 d8c7 e3e4 d5e4 c3e4 f6e4 d3e4",
+            "bestmove": "f1d3"
+          },
+          {
+            "depth": 11,
+            "nodes": 651264,
+            "nps": 650613,
+            "score_cp": -12,
+            "pv": "f1d3 a7a6 e1g1 c8d7 a2a3 d8c7 e3e4 d5e4 c3e4 f6e4 d3e4",
+            "bestmove": "f1d3"
+          }
+        ],
+        "avg_nps": 646200,
+        "avg_nodes": 647168,
+        "max_depth": 11,
+        "score_cp_last": -12,
+        "bestmove_last": "f1d3"
+      }
+    },
+    "NEXUS-0.2.0-V3": {
+      "startpos": {
+        "runs": [
+          {
+            "depth": 9,
+            "nodes": 694272,
+            "nps": 693578,
+            "score_cp": 21,
+            "pv": "e2e4 b8c6 g1f3 g8f6 b1c3",
+            "bestmove": "e2e4"
+          },
+          {
+            "depth": 9,
+            "nodes": 759808,
+            "nps": 759808,
+            "score_cp": 21,
+            "pv": "e2e4 b8c6 g1f3 g8f6 b1c3",
+            "bestmove": "e2e4"
+          }
+        ],
+        "avg_nps": 726693,
+        "avg_nodes": 727040,
+        "max_depth": 9,
+        "score_cp_last": 21,
+        "bestmove_last": "e2e4"
+      },
+      "kiwipete": {
+        "runs": [
+          {
+            "depth": 6,
+            "nodes": 651264,
+            "nps": 650613,
+            "score_cp": 10,
+            "pv": "e2a6 b4c3 d2c3 e6d5 e4d5 h3g2",
+            "bestmove": "e2a6"
+          },
+          {
+            "depth": 6,
+            "nodes": 710656,
+            "nps": 709237,
+            "score_cp": 10,
+            "pv": "e2a6 b4c3 d2c3 e6d5 e4d5 h3g2",
+            "bestmove": "e2a6"
+          }
+        ],
+        "avg_nps": 679925,
+        "avg_nodes": 680960,
+        "max_depth": 6,
+        "score_cp_last": 10,
+        "bestmove_last": "e2a6"
+      },
+      "midgame": {
+        "runs": [
+          {
+            "depth": 10,
+            "nodes": 755712,
+            "nps": 755712,
+            "score_cp": -19,
+            "pv": "f1d3 c6b4 e1g1 b4d3 d1d3 d8b6 e3e4",
+            "bestmove": "f1d3"
+          },
+          {
+            "depth": 10,
+            "nodes": 870400,
+            "nps": 869530,
+            "score_cp": -19,
+            "pv": "f1d3 c6b4 e1g1 b4d3 d1d3 d8b6 e3e4",
+            "bestmove": "f1d3"
+          }
+        ],
+        "avg_nps": 812621,
+        "avg_nodes": 813056,
+        "max_depth": 10,
+        "score_cp_last": -19,
+        "bestmove_last": "f1d3"
+      }
+    }
+  }
+}

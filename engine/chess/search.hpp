@@ -183,7 +183,6 @@ public:
         int prev_score = 0;
 
         for (int depth = 1; depth <= limits.max_depth; ++depth) {
-            std::vector<Move> pv_line;
             int score = 0;
 
             if (depth >= 3 && std::abs(prev_score) < kMateThreshold) {
@@ -192,8 +191,7 @@ public:
                 int alpha = prev_score - delta;
                 int beta = prev_score + delta;
                 while (true) {
-                    pv_line.clear();
-                    score = negamax(pos, depth, alpha, beta, 0, pv_line);
+                    score = negamax(pos, depth, alpha, beta, 0);
                     if (stopped_) break;
                     if (score <= alpha) {
                         beta = (alpha + beta) / 2;
@@ -206,13 +204,12 @@ public:
                     delta += delta / 2 + 5;
                     if (delta > 400) {
                         // Pathological fail-high/fail-low chain: fall back to a full window.
-                        pv_line.clear();
-                        score = negamax(pos, depth, -kInf, kInf, 0, pv_line);
+                        score = negamax(pos, depth, -kInf, kInf, 0);
                         break;
                     }
                 }
             } else {
-                score = negamax(pos, depth, -kInf, kInf, 0, pv_line);
+                score = negamax(pos, depth, -kInf, kInf, 0);
             }
 
             if (stopped_) {
@@ -222,9 +219,9 @@ public:
             prev_score = score;
             stats_.depth = depth;
             stats_.score = score;
-            if (!pv_line.empty()) {
-                stats_.best_move = pv_line[0];
-                stats_.pv = std::move(pv_line);
+            if (pv_len_[0] > 0) {
+                stats_.best_move = pv_table_[0][0];
+                stats_.pv.assign(pv_table_[0].begin(), pv_table_[0].begin() + pv_len_[0]);
             }
         }
 
@@ -249,6 +246,8 @@ private:
     std::array<std::array<std::array<Move, 64>, 64>, 2> counter_{};
     std::array<Move, kMaxPly + 2> move_stack_{};
     std::array<std::uint64_t, kMaxPly + 2> key_stack_{};
+    std::array<std::array<Move, kMaxPly + 1>, kMaxPly + 1> pv_table_{};
+    std::array<int, kMaxPly + 1> pv_len_{};
 
     SearchStats stats_{};
     SearchLimits limits_{};
@@ -263,6 +262,26 @@ private:
     bool use_lmp_ = true;
     bool use_futility_ = true;
     std::chrono::steady_clock::time_point start_time_{};
+
+    /// Late-move-reduction table indexed by [depth][move_index]. Precomputing
+    /// avoids two std::log calls for every reduced quiet move.
+    static const std::array<std::array<std::uint8_t, 256>, 65>& lmr_table() noexcept {
+        static const auto table = [] {
+            std::array<std::array<std::uint8_t, 256>, 65> t{};
+            for (int depth = 0; depth < 65; ++depth) {
+                for (int index = 0; index < 256; ++index) {
+                    if (depth < 3 || index < 3) continue;
+                    const double r = 0.75 + std::log(static_cast<double>(depth)) *
+                        std::log(static_cast<double>(index)) / 2.25;
+                    const int reduction = static_cast<int>(r);
+                    t[depth][index] = static_cast<std::uint8_t>(
+                        std::clamp(reduction, 0, 64));
+                }
+            }
+            return t;
+        }();
+        return table;
+    }
 
     bool check_limits() noexcept {
         if (stopped_) return true;
@@ -320,20 +339,7 @@ private:
     }
 
     static Piece piece_on(const Position& pos, Square sq) noexcept {
-        const Bitboard mask = bit(sq);
-        if (pos.white_pawns & mask) return {PieceType::Pawn, Color::White};
-        if (pos.white_knights & mask) return {PieceType::Knight, Color::White};
-        if (pos.white_bishops & mask) return {PieceType::Bishop, Color::White};
-        if (pos.white_rooks & mask) return {PieceType::Rook, Color::White};
-        if (pos.white_queens & mask) return {PieceType::Queen, Color::White};
-        if (pos.white_kings & mask) return {PieceType::King, Color::White};
-        if (pos.black_pawns & mask) return {PieceType::Pawn, Color::Black};
-        if (pos.black_knights & mask) return {PieceType::Knight, Color::Black};
-        if (pos.black_bishops & mask) return {PieceType::Bishop, Color::Black};
-        if (pos.black_rooks & mask) return {PieceType::Rook, Color::Black};
-        if (pos.black_queens & mask) return {PieceType::Queen, Color::Black};
-        if (pos.black_kings & mask) return {PieceType::King, Color::Black};
-        return {};
+        return pos.piece_at(sq);
     }
 
     static PieceType captured_type(const Position& pos, Move m) noexcept {
@@ -448,16 +454,25 @@ private:
         return gain[0];
     }
 
-    int score_move(const Position& pos, Move m, Move tt_move, int ply) const noexcept {
+    static constexpr int kNoSee = 1000000000;
+
+    int score_move(
+        const Position& pos,
+        Move m,
+        Move tt_move,
+        int ply,
+        int* see_out = nullptr
+    ) const noexcept {
+        if (see_out != nullptr) *see_out = kNoSee;
         if (m == tt_move) return 1000000;
         if (is_promotion(m)) return 900000 + piece_value(promotion_piece(m));
         if (is_capture(pos, m)) {
             const PieceType captured = captured_type(pos, m);
             const PieceType attacker = piece_on(pos, from_square(m)).type;
             const int simple = 10 * piece_value(captured) - piece_value(attacker);
-            // A clearly winning material grab does not need a full SEE.
-            if (use_see_ && simple < 300) {
+            if (use_see_) {
                 const int see = static_exchange_evaluation(pos, m);
+                if (see_out != nullptr) *see_out = see;
                 if (see >= 0) return 800000 + std::min(see, 1000);
                 return -200000 + std::max(see, -1000);
             }
@@ -482,66 +497,84 @@ private:
                        [square_index(to_square(m))];
     }
 
-    void order_moves(const Position& pos, MoveList& list, Move tt_move, int ply) const noexcept {
-        std::array<int, 256> scores{};
+    template <bool TrackSee = false>
+    void order_moves(
+        const Position& pos,
+        MoveList& list,
+        Move tt_move,
+        int ply,
+        std::array<int, 256>* see_out = nullptr
+    ) const noexcept {
+        std::array<int, 256> scores;
         for (int i = 0; i < list.size(); ++i) {
-            scores[i] = score_move(pos, list[i], tt_move, ply);
+            if constexpr (TrackSee) {
+                int see = kNoSee;
+                scores[i] = score_move(pos, list[i], tt_move, ply, &see);
+                (*see_out)[i] = see;
+            } else {
+                scores[i] = score_move(pos, list[i], tt_move, ply);
+            }
         }
         for (int i = 1; i < list.size(); ++i) {
             const Move m = list[i];
             const int s = scores[i];
+            int see = 0;
+            if constexpr (TrackSee) see = (*see_out)[i];
             int j = i - 1;
             while (j >= 0 && scores[j] < s) {
                 list.moves[j + 1] = list.moves[j];
                 scores[j + 1] = scores[j];
+                if constexpr (TrackSee) (*see_out)[j + 1] = (*see_out)[j];
                 --j;
             }
             list.moves[j + 1] = m;
             scores[j + 1] = s;
+            if constexpr (TrackSee) (*see_out)[j + 1] = see;
         }
     }
 
-    int quiescence(Position& pos, int alpha, int beta, int ply) noexcept {
+    int quiescence(Position& pos, int alpha, int beta, int ply, Bitboard checkers) noexcept {
         ++stats_.nodes;
         if (check_limits()) return 0;
 
         if (ply >= kMaxPly) return fast_evaluate(pos);
 
-        const bool checked = in_check(pos);
+        const bool checked = checkers != 0;
         int stand_pat = 0;
         if (!checked) {
             stand_pat = fast_evaluate(pos);
             if (stand_pat >= beta) return beta;
             if (stand_pat > alpha) alpha = stand_pat;
         }
+        const detail::LegalContext ctx = detail::make_legal_context(pos, checkers);
         MoveList legal;
         if (checked) {
-            generate_legal_moves(pos, legal);
+            generate_legal_moves(pos, legal, ctx);
         } else {
-            generate_legal_tactical_moves(pos, legal);
+            generate_legal_tactical_moves(pos, legal, ctx);
         }
         if (legal.empty() && checked) {
             return -kMateScore + ply;
         }
         if (legal.empty()) return alpha;
-        order_moves(pos, legal, kNoMove, ply);
+        std::array<int, 256> see_scores;
+        order_moves<true>(pos, legal, kNoMove, ply, &see_scores);
 
         UndoInfo undo;
-        for (Move m : legal) {
+        for (int move_index = 0; move_index < legal.size(); ++move_index) {
+            const Move m = legal[move_index];
             if (!checked && !is_promotion(m)) {
                 const PieceType captured = captured_type(pos, m);
                 const int captured_value = piece_value(captured);
                 if (stand_pat + captured_value + 200 <= alpha) continue;
                 if (use_see_) {
-                    const PieceType attacker = piece_on(pos, from_square(m)).type;
-                    if (10 * captured_value < piece_value(attacker)) {
-                        const int see = static_exchange_evaluation(pos, m);
-                        if (see < 0 && stand_pat + see + 150 <= alpha) continue;
-                    }
+                    const int see = see_scores[move_index];
+                    if (see < 0 && stand_pat + see + 150 <= alpha) continue;
                 }
             }
             make_move(pos, m, undo);
-            const int score = -quiescence(pos, -beta, -alpha, ply + 1);
+            const int score = -quiescence(
+                pos, -beta, -alpha, ply + 1, detail::compute_checkers(pos));
             unmake_move(pos, m, undo);
             if (stopped_) return 0;
             if (score >= beta) return beta;
@@ -550,15 +583,22 @@ private:
         return alpha;
     }
 
+    int quiescence(Position& pos, int alpha, int beta, int ply) noexcept {
+        return quiescence(pos, alpha, beta, ply, detail::compute_checkers(pos));
+    }
+
     int negamax(
         Position& pos,
         int depth,
         int alpha,
         int beta,
         int ply,
-        std::vector<Move>& pv_line,
-        Move excluded_move = kNoMove
+        Move excluded_move = kNoMove,
+        bool previous_was_null = false
     ) {
+        if (ply < kMaxPly) {
+            pv_len_[ply] = 0;
+        }
         if (check_limits()) return 0;
 
         if (ply < kMaxPly) {
@@ -568,16 +608,21 @@ private:
             return 0;
         }
 
-        const bool checked = in_check(pos);
+        const Bitboard checkers = detail::compute_checkers(pos);
+        const bool checked = checkers != 0;
         if (checked && depth >= 1 && ply < kMaxPly - 2) {
             ++depth;  // check extension
         }
 
         if (depth <= 0 || ply >= kMaxPly) {
-            return quiescence(pos, alpha, beta, ply);
+            return quiescence(pos, alpha, beta, ply, checkers);
         }
 
         ++stats_.nodes;
+
+        if (!checked && is_fifty_move_draw(pos)) {
+            return 0;
+        }
 
         const int orig_alpha = alpha;
         Move tt_move = kNoMove;
@@ -599,13 +644,22 @@ private:
         // Internal iterative deepening: obtain a useful TT move when none is available.
         if (excluded_move == kNoMove && tt_move == kNoMove && depth >= 5 &&
             ply > 0 && beta - alpha > 1 && !checked) {
-            std::vector<Move> iid_pv;
-            negamax(pos, depth - 2, alpha, beta, ply, iid_pv);
+            negamax(pos, depth - 2, alpha, beta, ply, kNoMove, previous_was_null);
             if (stopped_) return 0;
             if (const TTEntry* iid_entry = tt_.probe(pos.zobrist_key)) {
                 tt_move = iid_entry->best_move;
             }
         }
+
+        int static_eval = 0;
+        bool has_static_eval = false;
+        const auto get_static_eval = [&]() noexcept {
+            if (!has_static_eval) {
+                static_eval = fast_evaluate(pos);
+                has_static_eval = true;
+            }
+            return static_eval;
+        };
 
         // Reverse futility pruning: a static score far above beta is very likely a cutoff.
         if (use_futility_ && !checked && excluded_move == kNoMove &&
@@ -617,7 +671,7 @@ private:
                 pos.piece_bitboard(us, PieceType::Rook) |
                 pos.piece_bitboard(us, PieceType::Queen);
             if (non_pawns != 0) {
-                const int eval = fast_evaluate(pos);
+                const int eval = get_static_eval();
                 if (eval - 120 * depth >= beta) return eval;
             }
         }
@@ -625,14 +679,15 @@ private:
         // Razoring: at shallow non-PV nodes a very low static score is unlikely to recover.
         if (use_futility_ && !checked && excluded_move == kNoMove &&
             depth <= 2 && beta - alpha == 1 && std::abs(beta) < kMateThreshold) {
-            const int eval = fast_evaluate(pos);
+            const int eval = get_static_eval();
             if (eval + 200 * depth < alpha) {
-                return quiescence(pos, alpha, beta, ply);
+                return quiescence(pos, alpha, beta, ply, checkers);
             }
         }
 
+        const detail::LegalContext legal_ctx = detail::make_legal_context(pos, checkers);
         MoveList legal;
-        generate_legal_moves(pos, legal);
+        generate_legal_moves(pos, legal, legal_ctx);
         if (legal.empty()) {
             return checked ? (-kMateScore + ply) : 0;
         }
@@ -670,15 +725,14 @@ private:
             }
             if (tt_move_is_legal) {
                 const int singular_beta = tt_score - 2 * depth;
-                std::vector<Move> alternative_pv;
                 const int alternative_score = negamax(
                     pos,
                     depth / 2,
                     singular_beta - 1,
                     singular_beta,
                     ply,
-                    alternative_pv,
-                    tt_move
+                    tt_move,
+                    previous_was_null
                 );
                 if (stopped_) return 0;
                 extend_tt_move = alternative_score < singular_beta;
@@ -690,6 +744,7 @@ private:
             excluded_move == kNoMove &&
             use_null_move_ &&
             !checked &&
+            !previous_was_null &&
             depth >= 3 &&
             ply > 0 &&
             beta < kMateThreshold
@@ -703,13 +758,13 @@ private:
             const Bitboard heavy = pos.piece_bitboard(us, PieceType::Rook) |
                                    pos.piece_bitboard(us, PieceType::Queen);
             if ((heavy != 0 || std::popcount(non_pawns) >= 2) &&
-                fast_evaluate(pos) >= beta) {
+                get_static_eval() >= beta) {
                 UndoInfo null_undo;
                 make_null_move(pos, null_undo);
-                std::vector<Move> null_pv;
                 const int reduction = std::max(2, std::min(3 + depth / 6, depth - 1));
                 const int null_score = -negamax(
-                    pos, depth - 1 - reduction, -beta, -beta + 1, ply + 1, null_pv);
+                    pos, depth - 1 - reduction, -beta, -beta + 1, ply + 1,
+                    kNoMove, true);
                 unmake_null_move(pos, null_undo);
                 if (stopped_) return 0;
                 if (null_score >= beta) return null_score;
@@ -722,7 +777,7 @@ private:
         const bool use_quiet_futility =
             use_futility_ && !checked && excluded_move == kNoMove && depth <= 2 &&
             beta - alpha == 1;
-        if (use_quiet_futility) futility_eval = fast_evaluate(pos);
+        if (use_quiet_futility) futility_eval = get_static_eval();
 
         Move best_move = legal[0];
         int best_score = -kMateScore - 1;
@@ -745,32 +800,29 @@ private:
                 continue;
             }
             const int child_depth = depth - 1 + (extend_tt_move && m == tt_move ? 1 : 0);
-            std::vector<Move> child_pv;
 
             make_move(pos, m, undo);
             move_stack_[ply] = m;
             int score;
             if (move_index == 0) {
-                score = -negamax(pos, child_depth, -beta, -alpha, ply + 1, child_pv);
+                score = -negamax(pos, child_depth, -beta, -alpha, ply + 1);
             } else {
                 int reduction = 0;
                 if (use_lmr_ && quiet && depth >= 3 && move_index >= 3 &&
                     !checked && !in_check(pos)) {
-                    const double r = 0.75 + std::log(static_cast<double>(depth)) *
-                                             std::log(static_cast<double>(move_index)) / 2.25;
-                    reduction = static_cast<int>(r);
+                    const int d = std::min(depth, 64);
+                    const int idx = std::min(move_index, 255);
+                    reduction = lmr_table()[d][idx];
                     const int max_reduction = std::max(0, child_depth - 2);
                     reduction = std::min(reduction, max_reduction);
                 }
                 if (use_pvs_ || reduction > 0) {
-                    score = -negamax(
-                        pos, child_depth - reduction, -alpha - 1, -alpha, ply + 1, child_pv);
+                    score = -negamax(pos, child_depth - reduction, -alpha - 1, -alpha, ply + 1);
                     if (score > alpha) {
-                        child_pv.clear();
-                        score = -negamax(pos, child_depth, -beta, -alpha, ply + 1, child_pv);
+                        score = -negamax(pos, child_depth, -beta, -alpha, ply + 1);
                     }
                 } else {
-                    score = -negamax(pos, child_depth, -beta, -alpha, ply + 1, child_pv);
+                    score = -negamax(pos, child_depth, -beta, -alpha, ply + 1);
                 }
             }
             unmake_move(pos, m, undo);
@@ -790,9 +842,14 @@ private:
                 best_move = m;
                 if (score > alpha) {
                     alpha = score;
-                    pv_line.clear();
-                    pv_line.push_back(m);
-                    pv_line.insert(pv_line.end(), child_pv.begin(), child_pv.end());
+                    if (ply < kMaxPly) {
+                        pv_table_[ply][0] = m;
+                        const int child_len = (ply + 1 <= kMaxPly) ? pv_len_[ply + 1] : 0;
+                        for (int i = 0; i < child_len; ++i) {
+                            pv_table_[ply][i + 1] = pv_table_[ply + 1][i];
+                        }
+                        pv_len_[ply] = child_len + 1;
+                    }
                 }
             }
 

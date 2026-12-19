@@ -1,0 +1,29 @@
+{
+  "build": {
+    "status": "success",
+    "configuration": "Release",
+    "generator": "Ninja",
+    "compiler": "g++.exe (Rev2, Built by MSYS2 project) 14.2.0",
+    "executable": "build/nexus.exe",
+    "sha256": "31b8ce1a851337f0cde73d7ec53003cc9a432148cc0e5a730029bd46676fa198",
+    "stdout": "NEXUS 5.0.0\nstatus: uci-ready\nsearch: available\n",
+    "message": "V5 Release build completed with GCC 14.2.0 and Ninja. Evaluation now uses retuned PST and pawn weights, a blocked-unsupported pawn penalty, and pawn-threat terms validated by the static and search calibration scripts.",
+    "timestamp": "2026-12-19T11:57:19+03:00"
+  },
+  "tests": {
+    "status": "passed",
+    "message": "CTest 7 passed, 0 failed. V5 closed as internal engineering baseline (5.0.0); closure dossier docs/VERSION_5_2600_ELO.md (21,502 words, >20 pages). Static calibration MAE 340.8; final 50 ms search verification rerun MAE 228.4 with 92.4% sign agreement (Session 7 recorded 225.1 / 92.1%). Completed calibrated Elo series cf2df50b49174f3e9aeba6e77e527649 over 1320-3000: 3000 level 0-1-3 (12.5%), estimated Elo 2662.0 [2250.4, 3073.5]; short sample, not official rating. PGN audit: 19 checkmates + 1 threefold repetition, 0 time forfeits; manifest termination classification bug documented. Open V6 gates: final-binary speed rerun, >=100-game/SPRT V4 duel, expanded ladder, parser fix, held-out calibration.",
+    "ctest_passed": 7,
+    "ctest_failed": 0,
+    "passed": 7,
+    "failed": 0,
+    "timestamp": "2026-12-19T13:15:00+03:00"
+  },
+  "warnings": [
+    "V5 is an internal engineering baseline; the 2662.0 point estimate at Stockfish UCI_Elo 3000 has a 95% interval of [2250.4, 3073.5] over 4 games and is not a certified or official rating.",
+    "Headline speed benchmark predates Session 7 evaluation retune; 40-game V5-vs-V4 duel used pre-Session-7 binary d1ac8527..., not final 31b8ce1a.... Rerun both on final binary before external claims.",
+    "Final ladder manifest termination fields say unspecified for all 20 games; raw PGN audit finds 19 checkmates and 1 threefold repetition with zero time forfeits. Raw PGNs are authoritative until the parser is fixed.",
+    "Final V5 source/artifacts remain uncommitted/untracked; create a checksummed archive/tag before V6 work."
+  ],
+  "errors": []
+}

@@ -7,12 +7,24 @@
 #include "nexus/version.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <iostream>
 #include <sstream>
 #include <string>
 #include <string_view>
 
 namespace nexus {
+
+/// Format a search score as a UCI score token value ("cp N" or "mate N").
+inline std::string format_uci_score(int score) {
+    if (std::abs(score) >= kMateThreshold) {
+        const int plies = kMateScore - std::abs(score);
+        int moves = (plies + 1) / 2;
+        if (score < 0) moves = -moves;
+        return "mate " + std::to_string(moves);
+    }
+    return "cp " + std::to_string(score);
+}
 
 /// Find a legal move matching a UCI string (e.g. "e2e4", "e7e8q").
 inline Move parse_uci_move(Position& pos, std::string_view uci_str) noexcept {
@@ -177,7 +189,7 @@ inline void uci_loop() {
 
             const SearchStats stats = engine.search(pos, limits);
             std::cout << "info depth " << stats.depth
-                      << " score cp " << stats.score
+                      << " score " << format_uci_score(stats.score)
                       << " nodes " << stats.nodes
                       << " nps " << stats.nps;
             if (!stats.pv.empty()) {

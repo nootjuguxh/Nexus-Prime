@@ -1,10 +1,12 @@
 #pragma once
 
 #include "chess/bitboard.hpp"
+#include "chess/eval_tables.hpp"
 #include "chess/move.hpp"
 #include "chess/types.hpp"
 #include "chess/zobrist.hpp"
 
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstdint>
@@ -60,6 +62,14 @@ struct Position {
     Bitboard black_pieces = 0;
     Bitboard all_pieces = 0;
 
+    // 0 = empty; otherwise 1 + color * 6 + piece type.
+    std::array<std::uint8_t, 64> mailbox{};
+
+    // Incrementally maintained evaluation state (White-positive material/PST).
+    int material_score = 0;
+    int pst_score = 0;
+    int non_pawn_material = 0;
+
     // Game state
     Color side_to_move = Color::White;
     Castling castling = Castling::WhiteKing | Castling::WhiteQueen |
@@ -99,67 +109,125 @@ struct Position {
         return color == Color::White ? white_pieces : black_pieces;
     }
 
-    /// Recompute combined bitboards from piece bitboards.
+    static constexpr std::uint8_t piece_code(Color color, PieceType type) noexcept {
+        return static_cast<std::uint8_t>(1 + static_cast<int>(color) * 6 + static_cast<int>(type));
+    }
+
+    /// O(1) piece lookup through the mailbox.
+    constexpr Piece piece_at(Square square) const noexcept {
+        const std::uint8_t code = mailbox[square_index(square)];
+        if (code == 0) return Piece{};
+        const int value = static_cast<int>(code) - 1;
+        return Piece{static_cast<PieceType>(value % 6),
+                     value >= 6 ? Color::Black : Color::White};
+    }
+
+    /// Mutable reference to the bitboard of one color and piece type.
+    constexpr Bitboard& board(Color color, PieceType type) noexcept {
+        if (color == Color::White) {
+            switch (type) {
+                case PieceType::Pawn: return white_pawns;
+                case PieceType::Knight: return white_knights;
+                case PieceType::Bishop: return white_bishops;
+                case PieceType::Rook: return white_rooks;
+                case PieceType::Queen: return white_queens;
+                case PieceType::King: return white_kings;
+                default: return white_pawns;
+            }
+        }
+        switch (type) {
+            case PieceType::Pawn: return black_pawns;
+            case PieceType::Knight: return black_knights;
+            case PieceType::Bishop: return black_bishops;
+            case PieceType::Rook: return black_rooks;
+            case PieceType::Queen: return black_queens;
+            case PieceType::King: return black_kings;
+            default: return black_pawns;
+        }
+    }
+
+    /// Rebuild combined bitboards, the mailbox and evaluation state from the
+    /// piece bitboards. Used after direct bitboard initialization (FEN/start).
     constexpr void recompute_bitboards() noexcept {
         white_pieces = white_pawns | white_knights | white_bishops |
                        white_rooks | white_queens | white_kings;
         black_pieces = black_pawns | black_knights | black_bishops |
                        black_rooks | black_queens | black_kings;
         all_pieces = white_pieces | black_pieces;
+        mailbox.fill(0);
+        material_score = 0;
+        pst_score = 0;
+        non_pawn_material = 0;
+        for (int c = 0; c < 2; ++c) {
+            const Color color = static_cast<Color>(c);
+            for (int p = 0; p < 6; ++p) {
+                const PieceType type = static_cast<PieceType>(p);
+                const std::uint8_t code = piece_code(color, type);
+                Bitboard bb = piece_bitboard(color, type);
+                while (bb) {
+                    const int sq = std::countr_zero(bb);
+                    mailbox[static_cast<std::size_t>(sq)] = code;
+                    add_eval_piece(color, type, sq);
+                    bb &= bb - 1;
+                }
+            }
+        }
     }
 
-    /// Set a piece on a square.
+    /// Add one piece's contribution to the incremental evaluation state.
+    constexpr void add_eval_piece(Color color, PieceType type, int sq) noexcept {
+        const int code = piece_code(color, type);
+        material_score += detail::kSignedMaterial[code];
+        pst_score += detail::kPstSigned[code][sq];
+        non_pawn_material += detail::kPhaseValues[code];
+    }
+
+    /// Remove one piece's contribution from the incremental evaluation state.
+    constexpr void remove_eval_piece(Color color, PieceType type, int sq) noexcept {
+        const int code = piece_code(color, type);
+        material_score -= detail::kSignedMaterial[code];
+        pst_score -= detail::kPstSigned[code][sq];
+        non_pawn_material -= detail::kPhaseValues[code];
+    }
+
+    /// Set a piece on a square for board/mailbox only.
+    constexpr void set_piece_raw(Square square, Color color, PieceType type) noexcept {
+        if (type == PieceType::None) return;
+        const Bitboard mask = bit(square);
+        board(color, type) |= mask;
+        if (color == Color::White) {
+            white_pieces |= mask;
+        } else {
+            black_pieces |= mask;
+        }
+        all_pieces |= mask;
+        mailbox[square_index(square)] = piece_code(color, type);
+    }
+
+    /// Remove a piece from a square for board/mailbox only.
+    constexpr void remove_piece_raw(Square square, Color color, PieceType type) noexcept {
+        if (type == PieceType::None) return;
+        const Bitboard mask = bit(square);
+        board(color, type) &= ~mask;
+        if (color == Color::White) {
+            white_pieces &= ~mask;
+        } else {
+            black_pieces &= ~mask;
+        }
+        all_pieces &= ~mask;
+        mailbox[square_index(square)] = 0;
+    }
+
+    /// Set a piece on a square (bitboard, mailbox and evaluation state).
     constexpr void set_piece(Square square, Color color, PieceType type) noexcept {
-        Bitboard mask = bit(square);
-        if (color == Color::White) {
-            switch (type) {
-                case PieceType::Pawn: white_pawns |= mask; break;
-                case PieceType::Knight: white_knights |= mask; break;
-                case PieceType::Bishop: white_bishops |= mask; break;
-                case PieceType::Rook: white_rooks |= mask; break;
-                case PieceType::Queen: white_queens |= mask; break;
-                case PieceType::King: white_kings |= mask; break;
-                default: break;
-            }
-        } else {
-            switch (type) {
-                case PieceType::Pawn: black_pawns |= mask; break;
-                case PieceType::Knight: black_knights |= mask; break;
-                case PieceType::Bishop: black_bishops |= mask; break;
-                case PieceType::Rook: black_rooks |= mask; break;
-                case PieceType::Queen: black_queens |= mask; break;
-                case PieceType::King: black_kings |= mask; break;
-                default: break;
-            }
-        }
-        recompute_bitboards();
+        set_piece_raw(square, color, type);
+        if (type != PieceType::None) add_eval_piece(color, type, square_index(square));
     }
 
-    /// Remove a piece from a square.
+    /// Remove a piece from a square (bitboard, mailbox and evaluation state).
     constexpr void remove_piece(Square square, Color color, PieceType type) noexcept {
-        Bitboard mask = bit(square);
-        if (color == Color::White) {
-            switch (type) {
-                case PieceType::Pawn: white_pawns &= ~mask; break;
-                case PieceType::Knight: white_knights &= ~mask; break;
-                case PieceType::Bishop: white_bishops &= ~mask; break;
-                case PieceType::Rook: white_rooks &= ~mask; break;
-                case PieceType::Queen: white_queens &= ~mask; break;
-                case PieceType::King: white_kings &= ~mask; break;
-                default: break;
-            }
-        } else {
-            switch (type) {
-                case PieceType::Pawn: black_pawns &= ~mask; break;
-                case PieceType::Knight: black_knights &= ~mask; break;
-                case PieceType::Bishop: black_bishops &= ~mask; break;
-                case PieceType::Rook: black_rooks &= ~mask; break;
-                case PieceType::Queen: black_queens &= ~mask; break;
-                case PieceType::King: black_kings &= ~mask; break;
-                default: break;
-            }
-        }
-        recompute_bitboards();
+        remove_piece_raw(square, color, type);
+        if (type != PieceType::None) remove_eval_piece(color, type, square_index(square));
     }
 
     /// Clear the position to empty.
@@ -167,6 +235,10 @@ struct Position {
         white_pawns = white_knights = white_bishops = white_rooks = white_queens = white_kings = 0;
         black_pawns = black_knights = black_bishops = black_rooks = black_queens = black_kings = 0;
         white_pieces = black_pieces = all_pieces = 0;
+        mailbox.fill(0);
+        material_score = 0;
+        pst_score = 0;
+        non_pawn_material = 0;
         side_to_move = Color::White;
         castling = Castling::WhiteKing | Castling::WhiteQueen |
                   Castling::BlackKing | Castling::BlackQueen;
@@ -445,6 +517,9 @@ struct UndoInfo {
     bool was_en_passant;
     bool was_promotion;
     PieceType promotion_piece;
+    int material_score;
+    int pst_score;
+    int non_pawn_material;
 };
 
 /// Make a pass for null-move pruning.  Only reversible state that affects
@@ -488,25 +563,15 @@ inline void make_move(Position& pos, Move move, UndoInfo& undo) noexcept {
     undo.was_en_passant = false;
     undo.was_promotion = is_promotion(move);
     undo.promotion_piece = promotion_piece(move);
+    undo.material_score = pos.material_score;
+    undo.pst_score = pos.pst_score;
+    undo.non_pawn_material = pos.non_pawn_material;
 
     Square from = from_square(move);
     Square to = to_square(move);
 
-    // Find the piece being moved
-    Piece moved_piece;
-    Bitboard from_mask = bit(from);
-    if (pos.white_pawns & from_mask) { moved_piece = {PieceType::Pawn, Color::White}; }
-    else if (pos.white_knights & from_mask) { moved_piece = {PieceType::Knight, Color::White}; }
-    else if (pos.white_bishops & from_mask) { moved_piece = {PieceType::Bishop, Color::White}; }
-    else if (pos.white_rooks & from_mask) { moved_piece = {PieceType::Rook, Color::White}; }
-    else if (pos.white_queens & from_mask) { moved_piece = {PieceType::Queen, Color::White}; }
-    else if (pos.white_kings & from_mask) { moved_piece = {PieceType::King, Color::White}; }
-    else if (pos.black_pawns & from_mask) { moved_piece = {PieceType::Pawn, Color::Black}; }
-    else if (pos.black_knights & from_mask) { moved_piece = {PieceType::Knight, Color::Black}; }
-    else if (pos.black_bishops & from_mask) { moved_piece = {PieceType::Bishop, Color::Black}; }
-    else if (pos.black_rooks & from_mask) { moved_piece = {PieceType::Rook, Color::Black}; }
-    else if (pos.black_queens & from_mask) { moved_piece = {PieceType::Queen, Color::Black}; }
-    else if (pos.black_kings & from_mask) { moved_piece = {PieceType::King, Color::Black}; }
+    // Find the piece being moved through the mailbox.
+    const Piece moved_piece = pos.piece_at(from);
 
     undo.was_castling = is_special(move) && moved_piece.type == PieceType::King;
     undo.was_en_passant = (moved_piece.type == PieceType::Pawn && to == pos.en_passant && pos.en_passant != Square::None);
@@ -518,22 +583,9 @@ inline void make_move(Position& pos, Move move, UndoInfo& undo) noexcept {
     pos.zobrist_key ^= zobrist::castling_key(static_cast<std::uint8_t>(pos.castling));
 
     // Check for capture
-    Bitboard to_mask = bit(to);
+    const Bitboard to_mask = bit(to);
     if (pos.all_pieces & to_mask) {
-        // Find captured piece
-        if (pos.white_pawns & to_mask) { undo.captured_piece = {PieceType::Pawn, Color::White}; }
-        else if (pos.white_knights & to_mask) { undo.captured_piece = {PieceType::Knight, Color::White}; }
-        else if (pos.white_bishops & to_mask) { undo.captured_piece = {PieceType::Bishop, Color::White}; }
-        else if (pos.white_rooks & to_mask) { undo.captured_piece = {PieceType::Rook, Color::White}; }
-        else if (pos.white_queens & to_mask) { undo.captured_piece = {PieceType::Queen, Color::White}; }
-        else if (pos.white_kings & to_mask) { undo.captured_piece = {PieceType::King, Color::White}; }
-        else if (pos.black_pawns & to_mask) { undo.captured_piece = {PieceType::Pawn, Color::Black}; }
-        else if (pos.black_knights & to_mask) { undo.captured_piece = {PieceType::Knight, Color::Black}; }
-        else if (pos.black_bishops & to_mask) { undo.captured_piece = {PieceType::Bishop, Color::Black}; }
-        else if (pos.black_rooks & to_mask) { undo.captured_piece = {PieceType::Rook, Color::Black}; }
-        else if (pos.black_queens & to_mask) { undo.captured_piece = {PieceType::Queen, Color::Black}; }
-        else if (pos.black_kings & to_mask) { undo.captured_piece = {PieceType::King, Color::Black}; }
-
+        undo.captured_piece = pos.piece_at(to);
         pos.remove_piece(to, undo.captured_piece.color, undo.captured_piece.type);
         pos.zobrist_key ^= zobrist::piece_key(undo.captured_piece.color, undo.captured_piece.type, to);
     }
@@ -651,33 +703,20 @@ inline void unmake_move(Position& pos, Move move, const UndoInfo& undo) noexcept
     pos.zobrist_key = undo.zobrist_key;
 
     // Determine what piece is currently at 'to' (the moved piece, possibly promoted)
-    PieceType current_type = PieceType::None;
-    Bitboard to_mask = bit(to);
-    if (pos.white_pawns & to_mask) { current_type = PieceType::Pawn; }
-    else if (pos.white_knights & to_mask) { current_type = PieceType::Knight; }
-    else if (pos.white_bishops & to_mask) { current_type = PieceType::Bishop; }
-    else if (pos.white_rooks & to_mask) { current_type = PieceType::Rook; }
-    else if (pos.white_queens & to_mask) { current_type = PieceType::Queen; }
-    else if (pos.white_kings & to_mask) { current_type = PieceType::King; }
-    else if (pos.black_pawns & to_mask) { current_type = PieceType::Pawn; }
-    else if (pos.black_knights & to_mask) { current_type = PieceType::Knight; }
-    else if (pos.black_bishops & to_mask) { current_type = PieceType::Bishop; }
-    else if (pos.black_rooks & to_mask) { current_type = PieceType::Rook; }
-    else if (pos.black_queens & to_mask) { current_type = PieceType::Queen; }
-    else if (pos.black_kings & to_mask) { current_type = PieceType::King; }
-
-    Color moved_color = pos.side_to_move;
+    const Piece current_piece = pos.piece_at(to);
+    const PieceType current_type = current_piece.type;
+    const Color moved_color = pos.side_to_move;
 
     // Remove piece from destination
-    pos.remove_piece(to, moved_color, current_type);
+    pos.remove_piece_raw(to, moved_color, current_type);
 
     // Place piece back at source (as pawn if it was a promotion)
     PieceType source_type = undo.was_promotion ? PieceType::Pawn : current_type;
-    pos.set_piece(from, moved_color, source_type);
+    pos.set_piece_raw(from, moved_color, source_type);
 
     // Restore captured piece (unless it was en passant)
     if (undo.captured_piece.exists() && !undo.was_en_passant) {
-        pos.set_piece(to, undo.captured_piece.color, undo.captured_piece.type);
+        pos.set_piece_raw(to, undo.captured_piece.color, undo.captured_piece.type);
     }
 
     // Handle en passant capture (restore the captured pawn on the skipped square)
@@ -685,25 +724,29 @@ inline void unmake_move(Position& pos, Move move, const UndoInfo& undo) noexcept
         Square captured_sq = (moved_color == Color::White) ?
             make_square(file_of(to), rank_of(to) - 1) :
             make_square(file_of(to), rank_of(to) + 1);
-        pos.set_piece(captured_sq, undo.captured_piece.color, undo.captured_piece.type);
+        pos.set_piece_raw(captured_sq, undo.captured_piece.color, undo.captured_piece.type);
     }
 
     // Handle castling (move rook back)
     if (undo.was_castling) {
         if (to == Square::G1) {  // White kingside
-            pos.remove_piece(Square::F1, Color::White, PieceType::Rook);
-            pos.set_piece(Square::H1, Color::White, PieceType::Rook);
+            pos.remove_piece_raw(Square::F1, Color::White, PieceType::Rook);
+            pos.set_piece_raw(Square::H1, Color::White, PieceType::Rook);
         } else if (to == Square::C1) {  // White queenside
-            pos.remove_piece(Square::D1, Color::White, PieceType::Rook);
-            pos.set_piece(Square::A1, Color::White, PieceType::Rook);
+            pos.remove_piece_raw(Square::D1, Color::White, PieceType::Rook);
+            pos.set_piece_raw(Square::A1, Color::White, PieceType::Rook);
         } else if (to == Square::G8) {  // Black kingside
-            pos.remove_piece(Square::F8, Color::Black, PieceType::Rook);
-            pos.set_piece(Square::H8, Color::Black, PieceType::Rook);
+            pos.remove_piece_raw(Square::F8, Color::Black, PieceType::Rook);
+            pos.set_piece_raw(Square::H8, Color::Black, PieceType::Rook);
         } else if (to == Square::C8) {  // Black queenside
-            pos.remove_piece(Square::D8, Color::Black, PieceType::Rook);
-            pos.set_piece(Square::A8, Color::Black, PieceType::Rook);
+            pos.remove_piece_raw(Square::D8, Color::Black, PieceType::Rook);
+            pos.set_piece_raw(Square::A8, Color::Black, PieceType::Rook);
         }
     }
+
+    pos.material_score = undo.material_score;
+    pos.pst_score = undo.pst_score;
+    pos.non_pawn_material = undo.non_pawn_material;
 }
 
 }  // namespace nexus

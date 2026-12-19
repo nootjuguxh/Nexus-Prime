@@ -1,0 +1,29 @@
+{
+  "name": "nexus-dashboard",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "chess.js": "1.4.0",
+    "lucide-react": "1.91.0",
+    "react": "19.3.1",
+    "react-chessboard": "5.12.4",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "recharts": "3.11.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.0.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  }
+}

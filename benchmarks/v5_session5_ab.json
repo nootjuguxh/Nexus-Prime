@@ -1,0 +1,82 @@
+﻿{
+    "description":  "NEXUS V5 search A/B: pre-incremental-eval baseline vs session incremental-eval/search update",
+    "nodes":  500000,
+    "rounds":  6,
+    "positions":  {
+                      "startpos":  {
+                                       "old_nps":  [
+                                                       434027,
+                                                       496031,
+                                                       632111,
+                                                       458715,
+                                                       510725,
+                                                       443262
+                                                   ],
+                                       "new_nps":  [
+                                                       506585,
+                                                       423728,
+                                                       442086,
+                                                       395256,
+                                                       514933,
+                                                       657894
+                                                   ],
+                                       "old_avg":  495812,
+                                       "new_avg":  490080,
+                                       "avg_delta_pct":  -1.2,
+                                       "old_median":  477373,
+                                       "new_median":  474336,
+                                       "median_delta_pct":  -0.6,
+                                       "result_identical":  true
+                                   },
+                      "kiwipete":  {
+                                       "old_nps":  [
+                                                       425531,
+                                                       625000,
+                                                       498007,
+                                                       454959,
+                                                       404858,
+                                                       343406
+                                                   ],
+                                       "new_nps":  [
+                                                       613496,
+                                                       545851,
+                                                       761035,
+                                                       554938,
+                                                       460405,
+                                                       392464
+                                                   ],
+                                       "old_avg":  458627,
+                                       "new_avg":  554698,
+                                       "avg_delta_pct":  20.9,
+                                       "old_median":  440245,
+                                       "new_median":  550394,
+                                       "median_delta_pct":  25,
+                                       "result_identical":  true
+                                   },
+                      "midgame":  {
+                                      "old_nps":  [
+                                                      556792,
+                                                      525762,
+                                                      626566,
+                                                      549450,
+                                                      505050,
+                                                      456204
+                                                  ],
+                                      "new_nps":  [
+                                                      581395,
+                                                      733137,
+                                                      491159,
+                                                      421940,
+                                                      487329,
+                                                      432152
+                                                  ],
+                                      "old_avg":  536637,
+                                      "new_avg":  524519,
+                                      "avg_delta_pct":  -2.3,
+                                      "old_median":  537606,
+                                      "new_median":  489244,
+                                      "median_delta_pct":  -9,
+                                      "result_identical":  true
+                                  }
+                  }
+}

@@ -49,7 +49,9 @@ inline constexpr Tables kTables = make_tables();
 }  // namespace detail
 
 constexpr std::uint64_t piece_key(Color color, PieceType type, Square square) noexcept {
-    return detail::kTables.piece[static_cast<int>(color)][static_cast<int>(type)][square_index(square)];
+    const int piece = static_cast<int>(type);
+    if (piece < 0 || piece >= 6) return 0;
+    return detail::kTables.piece[static_cast<int>(color)][piece][square_index(square)];
 }
 
 constexpr std::uint64_t side_key() noexcept {

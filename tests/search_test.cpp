@@ -34,6 +34,13 @@ int main() {
     expect(
         evaluate_detailed(rook_endgame).king_safety == 36,
         "king shelter remains valued against an enemy rook");
+    expect(evaluate_detailed(start).king_attack == 0, "startpos has no king attack");
+    expect(
+        evaluate_detailed(parse_fen("7k/8/8/8/3Q4/8/8/4K3 w - - 0 1")).king_attack > 0,
+        "queen aimed at an exposed king scores a king attack");
+    expect(
+        evaluate_detailed(parse_fen("7k/8/8/8/3Q4/8/8/4K3 b - - 0 1")).king_attack < 0,
+        "king attack is scored from the side to move's perspective");
 
     // 2. Mate-in-1 tactical test (White to move, Qh5-f7# or Qxf7#)
     Position mate1 = parse_fen("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4");
@@ -55,7 +62,15 @@ int main() {
     expect(sq.best_move == make_move(Square::A1, Square::A5), "captures hanging queen");
     expect(sq.score > 450, "winning material score");
 
-    // 4. Timed search respects clock and returns a legal move
+    // 4. Fifty-move draws must bypass stale TT cutoffs
+    Position normal_clock = parse_fen("4k3/8/8/8/8/8/4PPP1/4K3 w - - 0 1");
+    SearchStats normal_search = engine.search(normal_clock, SearchLimits{.max_depth = 4});
+    expect(normal_search.score != 0, "normal position has a non-zero score");
+    Position fifty_clock = parse_fen("4k3/8/8/8/8/8/4PPP1/4K3 w - - 100 60");
+    SearchStats fifty_search = engine.search(fifty_clock, SearchLimits{.max_depth = 4});
+    expect(fifty_search.score == 0, "fifty-move draw bypasses stale TT cutoffs");
+
+    // 5. Timed search respects clock and returns a legal move
     engine.clear();
     SearchStats st = engine.search(start, SearchLimits{.max_depth = 20, .movetime_ms = 50});
     expect(st.best_move != kNoMove, "timed search returned a move");

@@ -1,0 +1,38 @@
+[
+  {
+    "timestamp": "2026-12-17T10:00:00+03:00",
+    "summary": "Session 1: initialized NEXUS-V5 from the V4 source, set version 5.0.0, and established the independent CMake build."
+  },
+  {
+    "timestamp": "2026-12-17T14:30:00+03:00",
+    "summary": "Session 2: rewrote board, attack, move generation, and search hot paths; fixed zobrist bounds and passed the initial CTest suite."
+  },
+  {
+    "timestamp": "2026-12-17T17:00:00+03:00",
+    "summary": "Session 3: added perft/eval developer tools, enabled native BMI2/PEXT paths, and repaired evaluation rewrite mismatches against V4 output."
+  },
+  {
+    "timestamp": "2026-12-17T18:30:00+03:00",
+    "summary": "Session 4: fixed en-passant check-evasion move generation; full standard perft suite matched published counts."
+  },
+  {
+    "timestamp": "2026-12-17T21:00:00+03:00",
+    "summary": "Session 5: added incremental evaluation state, reusable legal contexts, precomputed LMR tables, and recorded interleaved speed benchmarks."
+  },
+  {
+    "timestamp": "2026-12-19T10:40:00+03:00",
+    "summary": "Session 6: restored the calibrated UCI_LimitStrength/UCI_Elo ladder in the V5 dashboard wrapper and rejected full-strength Stockfish as an Elo anchor."
+  },
+  {
+    "timestamp": "2026-12-19T11:57:00+03:00",
+    "summary": "Session 7: retuned evaluation weights and added blocked-pawn and pawn-threat terms; static MAE 340.8 and 50 ms search MAE 225.1 (92.1% sign). Connected the dashboard to V5 version, progress, docs, and the 3000 UCI_Elo level."
+  },
+  {
+    "timestamp": "2026-12-19T12:13:38+03:00",
+    "summary": "Completed calibrated V5 Elo run cf2df50b49174f3e9aeba6e77e527649 through 3000 UCI_Elo: 1320 4-0, 1800 3-1 (1990.8 Elo), 2200 4-0, 2500 2-2 (2500.0), 3000 0-1-3 (2662.0 Elo, 95% interval 2250.4-3073.5). Dashboard now reports v5.0.0 with V5 progress, docs, and updates."
+  },
+  {
+    "timestamp": "2026-12-19T13:15:00+03:00",
+    "summary": "Session 8 / V5 closure: wrote docs/VERSION_5_2600_ELO.md (21,502 words, >20 pages), reconciled docs to 7/7 CTest and final results, exposed report via dashboard docs catalogue, and recorded PGN audit (19 checkmates, 1 threefold repetition, 0 forfeits; manifest parser bug) plus calibration rerun (static MAE 340.8; search 228.4, 92.4% sign vs Session 7 recorded 225.1, 92.1%). Closed V5 5.0.0 as internal baseline with V6 evidence gates: final-binary speed rerun and V4 duel, expanded audited ladder, termination parser fix, held-out calibration."
+  }
+]

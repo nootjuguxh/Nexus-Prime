@@ -1,0 +1,97 @@
+{
+  "schema": "nexus-cutechess-elo-series-v1",
+  "run_id": "51ac3a5b1bba4d239f571d98f1eab24e",
+  "status": "completed",
+  "phase": "completed",
+  "created_at": "2026-12-19T01:07:54+03:00",
+  "updated_at": "2026-12-19T01:11:26+03:00",
+  "nexus": {
+    "name": "NEXUS 5.0.0",
+    "version": "5.0.0",
+    "path": "build\\nexus.exe",
+    "sha256": "d1ac8527b8f29018140fa28530fe0e6c4be6743801d5bcc7a316d47bf178b7e8",
+    "threads": 1
+  },
+  "stockfish": {
+    "name": "Stockfish.js 19.0.2 full single-threaded (full strength)",
+    "uci_name": "Stockfish 19 WASM",
+    "js_path": "stockfish\\stockfish-19-single.js",
+    "js_sha256": "e0e7d840d43fdd3070ff90390573dc75f89ff36798ac94b9daf1e5a83343fd08",
+    "wasm_path": "stockfish\\stockfish-19-single.wasm",
+    "wasm_sha256": "991bede2f253ebb08ff01fcc48270f4b9c8e66b12d5bd5f8d6f52eb3e3b3a740",
+    "node_path": "C:\\Program Files\\nodejs\\node.exe",
+    "threads": 1,
+    "hash_mb": 16
+  },
+  "cutechess": {
+    "version": "1.5.1",
+    "path": "tools\\cutechess\\cutechess-1.5.1-win64\\cutechess-cli.exe"
+  },
+  "settings": {
+    "opponent_elo_levels": [
+      3000
+    ],
+    "games_per_level": 10,
+    "total_rated_games": 10,
+    "time_control": "0.2 seconds per move, fixed",
+    "cutechess_time_margin_ms": 1000,
+    "concurrent_games": 1,
+    "color_balance": "5 NEXUS White and 5 NEXUS Black per level",
+    "opening_suite": "benchmarks/openings.json, sequential PGN book",
+    "stockfish_options": {
+      "UCI_LimitStrength": false,
+      "Threads": 1,
+      "Hash": 16
+    },
+    "nexus_hash_entries": 65536,
+    "full_strength": true
+  },
+  "smoke_test": {
+    "status": "passed",
+    "games_requested": 2,
+    "games_completed": 2,
+    "nexus_wins": 0,
+    "draws": 2,
+    "nexus_losses": 0,
+    "pgn": "smoke-test.pgn",
+    "total_plies": 4,
+    "nexus_white_games": 1,
+    "nexus_black_games": 1,
+    "time_forfeits": 0,
+    "other_terminations": {
+      "adjudication": 2
+    }
+  },
+  "games_completed": 10,
+  "current_opponent_elo": null,
+  "current_level_games_completed": 0,
+  "levels": [
+    {
+      "opponent_elo": 3000,
+      "status": "completed",
+      "games_completed": 10,
+      "nexus_wins": 0,
+      "draws": 0,
+      "nexus_losses": 10,
+      "nexus_white_games": 5,
+      "nexus_black_games": 5,
+      "time_forfeits": 0,
+      "score_rate": 0.0,
+      "estimated_elo": null,
+      "estimated_elo_95_interval": null,
+      "score_rate_wilson_95_interval": [
+        0.0,
+        0.277533
+      ],
+      "pgn": "stockfish-3000.pgn",
+      "total_plies": 1019,
+      "other_terminations": {
+        "unspecified": 10
+      },
+      "games": 10,
+      "score_points": 0.0,
+      "confidence_method": "Wilson 95% score interval; Elo conversion is not applicable to full-strength Stockfish."
+    }
+  ],
+  "error": null
+}

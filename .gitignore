@@ -3,6 +3,15 @@ build/
 out/
 cmake-build-*/
 compile_commands.json
+Testing/
+*.exe
+*.o
+*.obj
+*.a
+*.pdb
+*.dll
+*.ilk
+*.exp
 
 # Python
 .venv/
@@ -16,26 +25,36 @@ __pycache__/
 # Node
 node_modules/
 dashboard/frontend/dist/
+dashboard/logs/
 
-# Data and models. Keep the directory markers.
+# Match logs and tablebases. Keep small curated opening suites.
+*.pgn
+!**/opening-suite.pgn
+*.rtbw
+*.rtbz
+
+# Models and downloaded engines. The small V5 NNUE test model stays tracked.
+*.bin
+!ai/models/nexus_nnue.bin
+*.wasm
 datasets/raw/**
 datasets/processed/**
 !datasets/raw/.gitkeep
 !datasets/processed/.gitkeep
 models/**
 !models/.gitkeep
-
-# Downloaded native teacher engine (not redistributed)
 stockfish/native/
+stockfish/*.wasm
 
 # Reference clones stay out of the source tree.
 third_party/
 tools/cutechess/
 
-# Local environment
+# Local archives, logs, and environment
+*.zip
+*.log
 .env
 .env.*
-*.log
 
 # OS and editors
 .DS_Store

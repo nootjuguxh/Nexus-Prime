@@ -1,0 +1,28 @@
+NEXUS V5.0.0 local archive manifest
+===================================
+
+Archive file     : C:\Users\Administrator\Desktop\NEXUS\NEXUS-V5.0.0-archive-2026-12-19.zip
+Archive SHA-256  : 888cdfed4c4c6bf96407ec026c48fce8fe66f56bdd7de36021a7ff57bbc1c87b
+Archive bytes    : 237729102
+Archive entries  : 289
+Created          : 2026-12-19
+Source tree      : C:\Users\Administrator\Desktop\NEXUS\NEXUS-V5
+Version          : 5.0.0
+Engine binary    : build\nexus.exe
+Binary SHA-256   : 31b8ce1a851337f0cde73d7ec53003cc9a432148cc0e5a730029bd46676fa198
+
+Exclusions
+----------
+build/
+__pycache__/
+node_modules/
+
+Notes
+-----
+- The zip is stored beside the existing V3 backup, outside the V5 git tree.
+- Junctions stockfish/ and tools/ were followed so the archive contains the
+  Stockfish and Cute Chess files visible in the V5 workspace.
+- Frozen trees NEXUS-0.3.0-STABLE, NEXUS-0.4.0-dev, and Nexus Engine were not
+  modified.
+- This manifest was written after the zip was sealed, so the zip itself does
+  not contain docs/V5_ARCHIVE_MANIFEST.txt.

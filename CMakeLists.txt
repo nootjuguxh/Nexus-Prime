@@ -11,10 +11,15 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
+option(NEXUS_NATIVE "Optimize for the build machine CPU (enables POPCNT/BMI/AVX2)" ON)
+
 if(MSVC)
   add_compile_options(/W4 /permissive-)
 else()
   add_compile_options(-Wall -Wextra -Wpedantic -Werror)
+  if(NEXUS_NATIVE)
+    add_compile_options(-march=native)
+  endif()
 endif()
 
 file(READ "${CMAKE_SOURCE_DIR}/VERSION" NEXUS_VERSION_RAW)
@@ -53,3 +58,11 @@ add_executable(nexus_nnue tests/nnue_test.cpp)
 nexus_configure(nexus_nnue)
 add_test(NAME nnue COMMAND nexus_nnue)
 set_tests_properties(nnue PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+
+add_executable(nexus_eval tests/eval_test.cpp)
+nexus_configure(nexus_eval)
+add_test(NAME eval COMMAND nexus_eval)
+
+add_executable(nexus_uci tests/uci_test.cpp)
+nexus_configure(nexus_uci)
+add_test(NAME uci COMMAND nexus_uci)

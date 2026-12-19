@@ -1,0 +1,170 @@
+{
+  "project_name": "NEXUS",
+  "engine_version": "5.0.0",
+  "current_phase_id": "3",
+  "research_focus": "V5 closed as internal engineering baseline (5.0.0). Final calibrated ladder includes 3000 UCI_Elo: 1800 level 1990.8 Elo, 2500 level 2500.0, 3000 level 2662.0 [2250.4, 3073.5] over 4-game samples. V6 gates: final-binary speed rerun, >=100-game/SPRT V4 duel, expanded audited ladder, PGN termination parser fix, held-out calibration.",
+  "phases": [
+    {
+      "id": "0",
+      "name": "V5 baseline and hot-path rewrite",
+      "description": "Stand up the independent V5 tree and replace V4 hot paths with faster data structures.",
+      "dependencies": [],
+      "completion_conditions": "V5 builds cleanly, passes its tests, and preserves V4 behaviour on the sampled suite."
+    },
+    {
+      "id": "1",
+      "name": "Correctness and measured speed",
+      "description": "Verify perft correctness, fix regressions, and record interleaved speed measurements.",
+      "dependencies": ["0"],
+      "completion_conditions": "Perft matches published counts and performance evidence is saved."
+    },
+    {
+      "id": "2",
+      "name": "Evaluation and search calibration",
+      "description": "Measure the evaluation terms and search behaviour against Stockfish-scored positions.",
+      "dependencies": ["1"],
+      "completion_conditions": "Calibration scripts exist, isolated changes are measured, and regressions are rejected."
+    },
+    {
+      "id": "3",
+      "name": "Strength validation and V5 dashboard",
+      "description": "Run calibrated limited-strength Stockfish series including the 3000 UCI_Elo level and show live V5 evidence on the dashboard.",
+      "dependencies": ["2"],
+      "completion_conditions": "A completed calibrated series includes 3000, the dashboard reports V5 version and updates, and Elo results render for every level."
+    }
+  ],
+  "tasks": [
+    {
+      "id": "P0-01",
+      "name": "Initialize the independent V5 project",
+      "description": "Copy the V4 engine source, configure CMake, and set version 5.0.0.",
+      "phase": "0",
+      "status": "completed",
+      "dependencies": [],
+      "acceptance_criteria": "NEXUS-V5 builds as a self-contained project and reports version 5.0.0.",
+      "source_files": ["CMakeLists.txt", "VERSION", "README.md"],
+      "tests": ["CTest smoke and representation"],
+      "completion_date": "2026-12-17"
+    },
+    {
+      "id": "P0-02",
+      "name": "Rewrite board, attacks, move generation, and search hot paths",
+      "description": "Add mailbox lookups, PEXT attacks, LegalContext, and fixed PV storage.",
+      "phase": "0",
+      "status": "completed",
+      "dependencies": ["P0-01"],
+      "acceptance_criteria": "Engine passes regression tests and fixed-node search output is preserved.",
+      "source_files": ["engine/chess/attacks.hpp", "engine/chess/position.hpp", "engine/chess/movegen.hpp", "engine/chess/search.hpp"],
+      "tests": ["CTest suite"],
+      "completion_date": "2026-12-17"
+    },
+    {
+      "id": "P1-01",
+      "name": "Verify move generation with standard perft",
+      "description": "Run the standard perft suite and fix any regressions.",
+      "phase": "1",
+      "status": "completed",
+      "dependencies": ["P0-02"],
+      "acceptance_criteria": "All standard perft positions match published counts.",
+      "source_files": ["benchmarks/perft_results.txt", "tests/movegen_test.cpp"],
+      "tests": ["perft depth 5 startpos and position 3"],
+      "completion_date": "2026-12-17"
+    },
+    {
+      "id": "P1-02",
+      "name": "Record interleaved V5 speed comparison",
+      "description": "Compare V5 NPS and depth against V4 and V3 in one interleaved run.",
+      "phase": "1",
+      "status": "completed",
+      "dependencies": ["P1-01"],
+      "acceptance_criteria": "Saved comparison shows V5 speedup with raw data.",
+      "source_files": ["benchmarks/v5_baseline_comparison.json", "benchmarks/benchmark_run.json", "docs/PERFORMANCE_LOG.md"],
+      "tests": ["1 s search benchmark"],
+      "completion_date": "2026-12-17"
+    },
+    {
+      "id": "P2-01",
+      "name": "Build stockfish-scored evaluation calibration",
+      "description": "Create static and search calibration scripts and fix the material baseline.",
+      "phase": "2",
+      "status": "completed",
+      "dependencies": ["P1-02"],
+      "acceptance_criteria": "Static and persistent-UCI search calibration reports overall, quiet, balanced, and sign metrics.",
+      "source_files": ["scripts/eval_calibration.py", "scripts/search_calibration.py"],
+      "tests": ["python -m py_compile on both scripts"],
+      "completion_date": "2026-12-19"
+    },
+    {
+      "id": "P2-02",
+      "name": "Tune evaluation weights and add structural terms",
+      "description": "Retune PST and pawn weights, penalize blocked unsupported pawns, and add pawn-threat terms.",
+      "phase": "2",
+      "status": "completed",
+      "dependencies": ["P2-01"],
+      "acceptance_criteria": "Search calibration MAE improves, critical FEN sign checks are tracked, and CTest passes.",
+      "source_files": ["engine/chess/eval.hpp", "engine/chess/eval_tables.hpp", "scripts/search_calibration.py"],
+      "tests": ["CTest 7/7", "50 ms search MAE 225.1, sign 92.1%"],
+      "completion_date": "2026-12-19"
+    },
+    {
+      "id": "P3-01",
+      "name": "Keep Stockfish Elo matches calibrated",
+      "description": "Ensure the V5 dashboard wrapper always passes UCI_LimitStrength=true and UCI_Elo.",
+      "phase": "3",
+      "status": "completed",
+      "dependencies": ["P2-02"],
+      "acceptance_criteria": "Rating commands include both options and full-strength Stockfish is never used as an Elo anchor.",
+      "source_files": ["scripts/dashboard_duel_v5.py"],
+      "tests": ["wrapper guard assertions"],
+      "completion_date": "2026-12-19"
+    },
+    {
+      "id": "P3-02",
+      "name": "Run calibrated 1320-2500 ladder",
+      "description": "Measure V5 against strength-limited Stockfish levels 1320, 1800, 2200, and 2500.",
+      "phase": "3",
+      "status": "completed",
+      "dependencies": ["P3-01"],
+      "acceptance_criteria": "Completed run has paired colours, saved PGNs, and Elo estimates.",
+      "source_files": ["experiments/elo_rating/runs/424b630e8901459f96bc95ffc84c702b/manifest.json"],
+      "tests": ["16 rated games plus 2-game preflight"],
+      "completion_date": "2026-12-19"
+    },
+    {
+      "id": "P3-03",
+      "name": "Add the 3000 UCI_Elo level and show V5 Elo",
+      "description": "Include 3000 in the calibrated rating ladder, fix the frontend so it is treated as a normal level, and publish the series.",
+      "phase": "3",
+      "status": "completed",
+      "dependencies": ["P3-02"],
+      "acceptance_criteria": "The current series includes 3000, its Elo estimate renders in the dashboard, and the completed manifest is saved.",
+      "source_files": ["scripts/dashboard_duel_v5.py", "dashboard/frontend/src/sections/Ratings.tsx"],
+      "tests": ["dashboard API current run cf2df50b49174f3e9aeba6e77e527649", "frontend production build"],
+      "completion_date": "2026-12-19"
+    },
+    {
+      "id": "P3-04",
+      "name": "Connect the dashboard to V5 version, progress, docs, and updates",
+      "description": "Override shared backend paths before import so overview, roadmap, activity, docs, and engine probes read the V5 workspace.",
+      "phase": "3",
+      "status": "completed",
+      "dependencies": ["P3-01"],
+      "acceptance_criteria": "/api/overview reports engine_version 5.0.0, V5 tasks/activity/docs load, and the V5 frontend bundle is served.",
+      "source_files": ["scripts/dashboard_duel_v5.py", "progress/tasks.json", "progress/status.json", "progress/activity.json"],
+      "tests": ["/api/overview version 5.0.0", "/api/activity 8 entries before closure", "/api/docs 16 V5 documents before closure report"],
+      "completion_date": "2026-12-19"
+    },
+    {
+      "id": "P3-05",
+      "name": "Document V5 closure and 2600-Elo evidence dossier",
+      "description": "Write the executive closure and >20-page strength-evidence report, audit PGN terminations and provenance, reconcile current-facing docs, expose the report through the dashboard docs catalogue, and update progress/status/activity records.",
+      "phase": "3",
+      "status": "completed",
+      "dependencies": ["P3-03", "P3-04"],
+      "acceptance_criteria": "Report >20 pages, CTest 7/7, final ladder audit reconciled, dashboard serves report, and current docs use 7/7 tests and provisional-strength language.",
+      "source_files": ["docs/VERSION_5_2600_ELO.md", "docs/DEVELOPMENT_LOG.md", "docs/CHANGELOG.md", "docs/PERFORMANCE_LOG.md", "docs/KNOWN_ISSUES.md", "docs/ROADMAP.md", "scripts/dashboard_duel_v5.py", "progress/status.json", "progress/activity.json"],
+      "tests": ["report 21,502 words (~43-54 page equivalent at 400-500 words/page)", "static calibration rerun 340.8; search rerun 228.4/92.4%", "PGN audit 19 checkmates + 1 repetition, 0 forfeits", "/api/docs 17 docs incl. version-5-2600-elo", "CTest 7/7"],
+      "completion_date": "2026-12-19"
+    }
+  ]
+}
