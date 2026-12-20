@@ -153,3 +153,48 @@
 - Closure recommendation: conditional closure of V5 5.0.0 as internal
   engineering baseline; authoritative next steps and gates in report Sections 9-11.
   CTest still 7/7; no engine source or version change in this session.
+
+## V6 NNUE candidate validation and mixed-data retrain (2026-12-20)
+
+- Validated the 500k UHO V6 net: C++ eval matches the Python quantized
+  evaluator exactly on 500 held-out rows (0 mismatches; MAE 54.96 cp). The net
+  has no material signal because the UHO label set is 78.7% material-equal and
+  clipped to |sf| <= 250 (KQ vs K returns -6/-13 cp).
+- Ran the owner-capped 50-game A/B with the 500k net: NNUE 0-49-1 (0.5/50,
+  1.00%), Elo -798.25, 49 checkmates + 1 threefold, no time forfeits. PGN
+  experiments/nnue_ab/nnue-vs-hce-v6.pgn, log nnue-v6-500k-vs-hce.log.
+- Extended scripts/label_nnue_positions.py with --source mixed, --pgn-root, and
+  --pgn-stride; labeled 60000 mixed PGN positions at Stockfish 1000 nodes with
+  |sf| <= 1500 (train 47852 / held-out 12148; 65.9% non-zero material balance).
+- Extended ai/train_nnue.py with repeated --dataset, --lr, and
+  --min-lr-ratio (cosine annealing); parameterized scripts/run_nnue_ab.ps1.
+- Trained two mixed nets. The 8-epoch run (quant MAE 165.11 cp) lost 0-10.
+  The 24-epoch cosine run (combined held-out L1 131.84 cp; quant MAE 143.67 cp;
+  mixed-only held-out MAE 178.11 cp) gained material scale (KQ +710/-595, KR
+  +399/-305) but still lost 0-6-4 (20.0%; Elo -240.82 +/- 237.03) to HCE.
+- NPS probe at 1 s startpos: mixed NNUE depth 12 / 939,092 nps versus HCE
+  depth 14 / 1,636,352 nps, about 43% slower.
+- Decision: reject both V6 NNUE candidates; UseNNUE remains false and no net is
+  promoted. Recorded all evidence in docs/V6_EXPERIMENTS.md Phase 2.3 and
+  updated NNUE_RESEARCH.md, DATA_PIPELINE.md, CHANGELOG.md, and the dashboard
+  Training Centre. CTest 7/7 and perft 6/6 unchanged.
+
+## V6 hybrid HCE+NNUE evaluation option (2026-12-20)
+
+- Added opt-in UCI option NNUEWeight (spin 0..100, default 100): static eval is
+  (HCE*(100-w) + NNUE*w)/100 when UseNNUE=true. Weight 0 matches HCE search
+  exactly at depth 8; weight 100 preserves pure NNUE. Caches clear on change;
+  nnue test covers invalid weights and hybrid searches at 0/30/50/100.
+- New binary build/nexus.exe SHA-256 f20237ef...; CTest 7/7 passed.
+- Static blend fit on the 12148 mixed held-out rows: MAE drops from 236.47 cp
+  (weight 0) to 187.34 (weight 50) and 174.60 (best weight 85), vs 178.11 pure
+  NNUE.
+- 10-game screens with the mixed net: weight 25 scored 2-1-7 (55.0%, Elo
+  +34.86 +/- 119.77); weight 50 scored 4-2-4 (60.0%, Elo +70.44 +/- 133.94).
+- 20-game confirmation at weight 50: 8-3-9 (62.5%, Elo +88.74 +/- 95.36,
+  LOS 97.51%). Three time forfeits occurred (two simultaneous HCE clocks with
+  ~172.7 s overrun in round 8, one NNUE clock with 64 ms overrun); excluding
+  them leaves 17 normal games at 6-2-9 (61.76%). Treat as provisional.
+- scripts/run_nnue_ab.ps1 now accepts -NNUEWeight. Default engine evaluation
+  remains HCE with UseNNUE=false; hybrid 50 + mixed net is the leading
+  experimental configuration. Docs and dashboard Training Centre updated.

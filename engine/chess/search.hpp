@@ -4,6 +4,7 @@
 #include "chess/move.hpp"
 #include "chess/movegen.hpp"
 #include "chess/nnue.hpp"
+#include "chess/nnue_v6.hpp"
 #include "chess/position.hpp"
 #include "chess/types.hpp"
 
@@ -12,7 +13,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <fstream>
 #include <limits>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -93,8 +96,15 @@ public:
     SearchEngine() = default;
 
     bool load_nnue(const std::string& path) {
-        if (!nnue_.load(path)) {
-            use_nnue_ = false;
+        use_nnue_ = false;
+        nnue_v6_active_ = false;
+        std::ifstream input(path, std::ios::binary);
+        std::array<char, 8> magic{};
+        input.read(magic.data(), static_cast<std::streamsize>(magic.size()));
+        constexpr std::array<char, 8> v6_magic{'N', 'X', 'N', 'N', 'U', 'E', '0', '2'};
+        const bool loaded = (input && magic == v6_magic) ? nnue_v6_.load(path) : nnue_.load(path);
+        nnue_v6_active_ = loaded && magic == v6_magic;
+        if (!loaded) {
             clear();
             return false;
         }
@@ -103,11 +113,23 @@ public:
     }
 
     bool set_use_nnue(bool enabled) noexcept {
-        if (enabled && !nnue_.loaded()) {
+        if (enabled && !nnue_loaded()) {
             return false;
         }
         if (use_nnue_ != enabled) {
             use_nnue_ = enabled;
+            clear();
+        }
+        return true;
+    }
+
+    /// NNUE share in hybrid evaluation: 100 = pure NNUE, 0 = pure HCE.
+    bool set_nnue_weight(int weight) noexcept {
+        if (weight < 0 || weight > 100) {
+            return false;
+        }
+        if (nnue_weight_ != weight) {
+            nnue_weight_ = weight;
             clear();
         }
         return true;
@@ -144,6 +166,16 @@ public:
         return static_exchange_evaluation(pos, m);
     }
 
+    void age_history() noexcept {
+        for (auto& side : history_) {
+            for (auto& from_arr : side) {
+                for (int& value : from_arr) {
+                    value /= 2;
+                }
+            }
+        }
+    }
+
     void clear() noexcept {
         tt_.clear();
         eval_tt_.fill(EvalEntry{});
@@ -170,6 +202,8 @@ public:
         stopped_ = false;
         move_stack_[0] = kNoMove;
         start_time_ = std::chrono::steady_clock::now();
+        age_history();
+        v6_nnue_refresh(pos);
 
         MoveList root_legal;
         generate_legal_moves(pos, root_legal);
@@ -235,7 +269,34 @@ public:
 private:
     TranspositionTable tt_{1 << 16};
     QuantizedNNUE nnue_{};
+    IncrementalNNUE nnue_v6_{};
+    bool nnue_v6_active_ = false;
     bool use_nnue_ = false;
+    int nnue_weight_ = 100;
+
+    bool nnue_loaded() const noexcept {
+        return nnue_v6_active_ ? nnue_v6_.loaded() : nnue_.loaded();
+    }
+
+    int nnue_evaluate(const Position& pos) noexcept {
+        return nnue_v6_active_ ? nnue_v6_.evaluate(pos) : nnue_.evaluate(pos);
+    }
+
+    void v6_nnue_refresh(const Position& pos) noexcept {
+        if (use_nnue_ && nnue_v6_active_) nnue_v6_.refresh(pos);
+    }
+
+    void v6_nnue_apply_move(const Position& pos, Move move, const UndoInfo& undo) noexcept {
+        if (use_nnue_ && nnue_v6_active_) nnue_v6_.apply_move(pos, move, undo);
+    }
+
+    void v6_nnue_undo_move(const Position& pos, Move move, const UndoInfo& undo) noexcept {
+        if (use_nnue_ && nnue_v6_active_) nnue_v6_.undo_move(pos, move, undo);
+    }
+
+    void v6_nnue_apply_null(const Position& pos) noexcept {
+        if (use_nnue_ && nnue_v6_active_) nnue_v6_.apply_null(pos);
+    }
     struct EvalEntry {
         std::uint64_t key = 0;
         int score = 0;
@@ -300,15 +361,30 @@ private:
         return false;
     }
 
+    int static_evaluate(const Position& pos) noexcept {
+        if (!use_nnue_) {
+            return evaluate(pos);
+        }
+        const int nnue_score = nnue_evaluate(pos);
+        if (nnue_weight_ >= 100) {
+            return nnue_score;
+        }
+        const int hce_score = evaluate(pos);
+        if (nnue_weight_ <= 0) {
+            return hce_score;
+        }
+        return (hce_score * (100 - nnue_weight_) + nnue_score * nnue_weight_) / 100;
+    }
+
     int fast_evaluate(const Position& pos) noexcept {
         if (!use_eval_cache_) {
-            return use_nnue_ ? nnue_.evaluate(pos) : evaluate(pos);
+            return static_evaluate(pos);
         }
         EvalEntry& entry = eval_tt_[pos.zobrist_key & (eval_tt_.size() - 1)];
         if (entry.key == pos.zobrist_key) {
             return entry.score;
         }
-        const int score = use_nnue_ ? nnue_.evaluate(pos) : evaluate(pos);
+        const int score = static_evaluate(pos);
         entry = {pos.zobrist_key, score};
         return score;
     }
@@ -573,9 +649,11 @@ private:
                 }
             }
             make_move(pos, m, undo);
+            v6_nnue_apply_move(pos, m, undo);
             const int score = -quiescence(
                 pos, -beta, -alpha, ply + 1, detail::compute_checkers(pos));
             unmake_move(pos, m, undo);
+            v6_nnue_undo_move(pos, m, undo);
             if (stopped_) return 0;
             if (score >= beta) return beta;
             if (score > alpha) alpha = score;
@@ -761,11 +839,13 @@ private:
                 get_static_eval() >= beta) {
                 UndoInfo null_undo;
                 make_null_move(pos, null_undo);
+                v6_nnue_apply_null(pos);
                 const int reduction = std::max(2, std::min(3 + depth / 6, depth - 1));
                 const int null_score = -negamax(
                     pos, depth - 1 - reduction, -beta, -beta + 1, ply + 1,
                     kNoMove, true);
                 unmake_null_move(pos, null_undo);
+                v6_nnue_apply_null(pos);
                 if (stopped_) return 0;
                 if (null_score >= beta) return null_score;
             }
@@ -802,6 +882,7 @@ private:
             const int child_depth = depth - 1 + (extend_tt_move && m == tt_move ? 1 : 0);
 
             make_move(pos, m, undo);
+            v6_nnue_apply_move(pos, m, undo);
             move_stack_[ply] = m;
             int score;
             if (move_index == 0) {
@@ -826,6 +907,7 @@ private:
                 }
             }
             unmake_move(pos, m, undo);
+            v6_nnue_undo_move(pos, m, undo);
             ++move_index;
 
             if (stopped_) return 0;

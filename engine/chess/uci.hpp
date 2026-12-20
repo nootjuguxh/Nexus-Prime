@@ -54,6 +54,7 @@ inline void uci_loop() {
             std::cout << "id name " << engine_name() << ' ' << engine_version() << '\n';
             std::cout << "id author NEXUS\n";
             std::cout << "option name UseNNUE type check default false\n";
+            std::cout << "option name NNUEWeight type spin default 100 min 0 max 100\n";
             std::cout << "option name EvalFile type string default ai/models/nexus_nnue.bin\n";
             std::cout << "option name UsePVS type check default true\n";
             std::cout << "option name UseNullMove type check default true\n";
@@ -97,6 +98,14 @@ inline void uci_loop() {
                 const bool enabled = value == "true" || value == "1";
                 if (!engine.set_use_nnue(enabled)) {
                     std::cout << "info string NNUE model must be loaded before enabling\n" << std::flush;
+                }
+            } else if (name == "NNUEWeight") {
+                try {
+                    if (!engine.set_nnue_weight(std::stoi(value))) {
+                        std::cout << "info string invalid NNUEWeight\n" << std::flush;
+                    }
+                } catch (...) {
+                    std::cout << "info string invalid NNUEWeight\n" << std::flush;
                 }
             } else if (name == "Move Overhead") {
                 try {
@@ -158,10 +167,14 @@ inline void uci_loop() {
         } else if (cmd == "go") {
             SearchLimits limits;
             limits.max_depth = 6;
+            bool depth_set = false;
             int wtime = 0, btime = 0, winc = 0, binc = 0, movetime = 0, movestogo = 0;
             std::string tok;
             while (iss >> tok) {
-                if (tok == "depth") iss >> limits.max_depth;
+                if (tok == "depth") {
+                    iss >> limits.max_depth;
+                    depth_set = true;
+                }
                 else if (tok == "movetime") iss >> movetime;
                 else if (tok == "wtime") iss >> wtime;
                 else if (tok == "btime") iss >> btime;
@@ -184,6 +197,9 @@ inline void uci_loop() {
                 int allocation = usable / moves_to_go + our_inc / 2;
                 allocation = std::max(1, std::min(allocation, usable / 2));
                 limits.movetime_ms = std::max(1, std::min(usable, allocation * 2));
+                limits.max_depth = 64;
+            } else if (limits.max_nodes > 0 && !depth_set) {
+                // Node-limited searches must be free to iterate past the bare-go depth cap.
                 limits.max_depth = 64;
             }
 

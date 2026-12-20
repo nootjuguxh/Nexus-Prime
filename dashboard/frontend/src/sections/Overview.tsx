@@ -45,7 +45,7 @@ export function OverviewSection() {
   const arena = useApi<ArenaManifest | null>("/api/arena/current");
 
   if (!data && error) {
-    return <Notice tone="danger">The project API is not reachable. Start it with scripts/start_dashboard.ps1.</Notice>;
+    return <Notice tone="danger">The project API is not reachable. Start it with .\.venv\Scripts\python.exe scripts\dashboard_duel_v5.py.</Notice>;
   }
   if (!data) {
     return <Loading label="Loading project status…" />;
@@ -71,6 +71,7 @@ export function OverviewSection() {
   const arenaPoints = arenaResults ? arenaResults.nexus_score : 0;
   const arenaScore = arenaGames > 0 ? arenaPoints / arenaGames : null;
   const progress = Math.max(0, Math.min(100, data.progress_percent));
+  const isV6 = (data.engine_version ?? "").startsWith("6");
 
   return (
     <div className="space-y-5">
@@ -78,36 +79,38 @@ export function OverviewSection() {
       <section className="panel panel-glow grid-bg overflow-hidden">
         <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:p-8">
           <div className="relative">
-            <p className="eyebrow text-accent">Independent engine research</p>
+            <p className="eyebrow text-accent">{isV6 ? "V6 development laboratory" : "Independent engine research"}</p>
             <h1 className="mt-3 max-w-xl text-2xl font-semibold tracking-tight text-white sm:text-[32px] sm:leading-[1.15]">
-              Chess intelligence, measured.
+              {isV6 ? "Play, inspect, and measure NEXUS." : "Chess intelligence, measured."}
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-muted">
-              NEXUS is a header-only C++ chess engine and local-first laboratory. Every claim on this
-              dashboard is tied to a saved run, a fixed configuration, and an uncertainty interval.
+              {isV6
+                ? "NEXUS 6.0.0-dev is the active local engine. Handcrafted evaluation remains the playing default. NNUE stays optional until a trained net is accepted. Strength claims stay tied to saved runs and uncertainty intervals."
+                : "NEXUS is a header-only C++ chess engine and local-first laboratory. Every claim on this dashboard is tied to a saved run, a fixed configuration, and an uncertainty interval."}
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <span className="chip border-accent/25 bg-accent/10 text-accent">
                 <span className="dot-live" /> v{data.engine_version ?? "—"}
               </span>
-              <span className="chip">Header-only C++ engine</span>
-              <span className="chip">Handcrafted evaluation</span>
+              <span className="chip">C++20 engine</span>
+              <span className="chip">Handcrafted evaluation default</span>
+              <span className="chip">NNUE optional, off</span>
               <span className="chip">Local workspace</span>
               {run?.status ? <Pill status={run.status} /> : null}
             </div>
             <div className="mt-6 flex flex-wrap gap-2">
-              <a className="btn btn-primary" href="#ratings">
-                Inspect rating evidence
+              <a className="btn btn-primary" href="#analysis">
+                Play against NEXUS
               </a>
-              <a className="btn btn-ghost" href="#board">
-                Open the board
+              <a className="btn btn-ghost" href="#ratings">
+                Inspect rating evidence
               </a>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3 self-center">
             <Stat
-              label={`${games}-game score`}
+              label={isV6 ? `V5 ${games}-game score` : `${games}-game score`}
               value={score === null ? "—" : pct(score, 2)}
               detail={
                 games > 0 ? (
@@ -127,7 +130,7 @@ export function OverviewSection() {
               tone="accent"
             />
             <Stat
-              label="Full-strength arena"
+              label={isV6 ? "V5 full-strength arena" : "Full-strength arena"}
               value={arenaScore === null ? "—" : pct(arenaScore, 1)}
               detail={
                 arenaResults
@@ -144,8 +147,8 @@ export function OverviewSection() {
             />
             <Stat
               label="Current phase"
-              value={data.current_phase.id}
-              detail={data.current_phase.name}
+              value={isV6 ? "V6" : data.current_phase.id}
+              detail={isV6 ? "Search, evaluation, and NNUE development" : data.current_phase.name}
               tone="cyan"
             />
           </div>
@@ -153,13 +156,18 @@ export function OverviewSection() {
       </section>
 
       {error ? <Notice tone="warn">The latest refresh failed: {error}</Notice> : null}
+      {isV6 ? (
+        <Notice tone="info">
+          The live API still serves the V5 closure registry and its historical warnings. V6 identity is 6.0.0-dev, UseNNUE stays off, and no new Elo claim is shown here.
+        </Notice>
+      ) : null}
 
       {/* KPI row */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Panel bodyClassName="pt-4">
           <div className="flex items-end justify-between">
             <div>
-              <p className="eyebrow">Roadmap progress</p>
+              <p className="eyebrow">{isV6 ? "V5 task registry" : "Roadmap progress"}</p>
               <p className="stat-value mt-2 text-2xl font-semibold text-white">{data.progress_percent.toFixed(1)}%</p>
             </div>
             <span className="font-mono text-xs text-faint">
@@ -167,14 +175,18 @@ export function OverviewSection() {
             </span>
           </div>
           <ProgressBar value={progress} className="mt-3" />
-          <p className="mt-2 text-[11px] text-muted">{data.tasks_pending} tasks still open</p>
+          <p className="mt-2 text-[11px] text-muted">
+            {isV6
+              ? "This registry records V5 closure. V6 work is tracked in the experiment log."
+              : `${data.tasks_pending} tasks still open`}
+          </p>
         </Panel>
         <Panel bodyClassName="pt-4">
           <p className="eyebrow">Recorded build</p>
           <div className="mt-2 flex items-center gap-2">
             <Pill status={data.build_status} />
           </div>
-          <p className="mt-3 text-[11px] leading-4 text-muted">Windows GCC release preset · Ninja · C++23</p>
+          <p className="mt-3 text-[11px] leading-4 text-muted">Windows GCC release preset · Ninja · C++20</p>
         </Panel>
         <Panel bodyClassName="pt-4">
           <p className="eyebrow">Independent series</p>
@@ -199,7 +211,9 @@ export function OverviewSection() {
       <SectionHeading
         eyebrow="Evidence"
         title="Strength at a glance"
-        description="Score against strength-limited Stockfish is not a FIDE rating. The full-strength arena is the honest contrast."
+        description={isV6
+          ? "Recorded V5 rating and arena series remain historical evidence. They are not a V6 strength claim."
+          : "Score against strength-limited Stockfish is not a FIDE rating. The full-strength arena is the honest contrast."}
         action={<a className="btn btn-ghost" href="#performance">Performance detail</a>}
       />
 
@@ -275,10 +289,15 @@ export function OverviewSection() {
             )}
           </Panel>
           <Panel eyebrow="Research" title="Focus">
-            <p className="text-[13px] leading-6 text-slate-300">{data.research_focus ?? "Not recorded."}</p>
+            <p className="text-[13px] leading-6 text-slate-300">
+              {isV6
+                ? "V6 work is on search correctness, evaluation, and a new NNUE net. UseNNUE stays off. Labeling and training stay local. Matches run only when requested."
+                : (data.research_focus ?? "Not recorded.")}
+            </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               <span className="chip">Evaluation</span>
               <span className="chip">Search</span>
+              <span className="chip">NNUE</span>
               <span className="chip">Benchmarks</span>
             </div>
           </Panel>

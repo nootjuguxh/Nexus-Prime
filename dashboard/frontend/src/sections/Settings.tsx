@@ -15,17 +15,17 @@ export function SettingsSection() {
   const [values, setValues] = useState(defaults);
   const [saved, setSaved] = useState(false);
   useEffect(() => {
-    const raw = localStorage.getItem("nexus-v4-settings");
+    const raw = localStorage.getItem("nexus-v6-settings") ?? localStorage.getItem("nexus-v4-settings");
     if (raw) {
       try { setValues({ ...defaults, ...(JSON.parse(raw) as Partial<typeof defaults>) }); } catch { /* Keep defaults. */ }
     }
   }, []);
-  function save() { localStorage.setItem("nexus-v4-settings", JSON.stringify(values)); setSaved(true); }
+  function save() { localStorage.setItem("nexus-v6-settings", JSON.stringify(values)); setSaved(true); }
   const set = (key: keyof typeof defaults, value: string) => setValues((current) => ({ ...current, [key]: value }));
 
   return (
     <div className="space-y-5">
-      <SectionHeading eyebrow="Workspace preferences" title="Settings" description="Appearance and future engine defaults are saved locally in this browser." action={<button className="btn btn-primary" onClick={save}>Save settings</button>} />
+      <SectionHeading eyebrow="Workspace preferences" title="Settings" description="Appearance and local engine defaults are saved in this browser. They do not change the running UCI engine." action={<button className="btn btn-primary" onClick={save}>Save settings</button>} />
       {saved ? <Notice tone="accent">Settings saved locally.</Notice> : null}
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel eyebrow="Appearance" title="Interface">

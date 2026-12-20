@@ -88,6 +88,35 @@ int main() {
     }
     expect(is_legal, "timed search move is legal");
 
+    engine.clear();
+    SearchStats first_hist = engine.search(start, SearchLimits{.max_depth = 4});
+    SearchStats aged_hist = engine.search(start, SearchLimits{.max_depth = 4});
+    expect(first_hist.best_move != kNoMove, "first history-aging search returned a move");
+    expect(aged_hist.best_move != kNoMove, "aged history search returned a move");
+    bool aged_legal = false;
+    for (Move m : legal) {
+        if (m == aged_hist.best_move) {
+            aged_legal = true;
+            break;
+        }
+    }
+    expect(aged_legal, "aged history search move is legal");
+
+    engine.clear();
+    SearchStats node_limited = engine.search(
+        start, SearchLimits{.max_depth = 64, .max_nodes = 80'000});
+    expect(node_limited.best_move != kNoMove, "node-limited search returned a move");
+    expect(node_limited.depth > 6, "node-limited search iterated past depth 6");
+    expect(node_limited.nodes >= 80'000, "node-limited search reached the node budget");
+    bool node_move_legal = false;
+    for (Move m : legal) {
+        if (m == node_limited.best_move) {
+            node_move_legal = true;
+            break;
+        }
+    }
+    expect(node_move_legal, "node-limited search move is legal");
+
     Position null_position = parse_fen(
         "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
     const std::string original_fen = to_fen(null_position);

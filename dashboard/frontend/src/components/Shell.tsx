@@ -52,7 +52,7 @@ const descriptions: Record<SectionId, string> = {
   ratings: "Calibrated Stockfish UCI_Elo rating series.",
   arena: "Tournament setup, progress, PGNs, and reports.",
   features: "Implemented, testing, and planned engine capabilities.",
-  training: "Future NNUE and teacher-data integration workspace.",
+  training: "V6 NNUE labeling, training status, and model registry.",
   datasets: "PGN, FEN, evaluation, and training dataset inventory.",
   performance: "Search, benchmark, and telemetry monitoring.",
   history: "Tournament and rating-test history.",
@@ -185,6 +185,11 @@ export function Shell({
                   setQuery("");
                   searchRef.current?.blur();
                 }
+                if (event.key === "Enter" && filtered?.[0]) {
+                  onSection(filtered[0][0]);
+                  setQuery("");
+                  searchRef.current?.blur();
+                }
               }}
               placeholder="Jump to section"
               aria-label="Filter sections"
@@ -250,7 +255,7 @@ export function Shell({
           <span className="chip">v{overview?.engine_version ?? "—"}</span>
         </div>
         <nav className="flex gap-1 overflow-x-auto border-b border-line-soft bg-ink-2/70 px-2 py-2 md:hidden">
-          {SECTIONS.map(([id]) => {
+          {groups.flatMap((group) => group.sections).map((id) => {
             const active = id === section;
             return (
               <button
@@ -280,7 +285,9 @@ export function Shell({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Clock />
-              {phase ? (
+              {overview?.engine_version?.startsWith("6") ? (
+                <span className="chip">V6 · Search, evaluation, and NNUE</span>
+              ) : phase ? (
                 <span className="chip">
                   Phase {phase.id} · {phase.name}
                 </span>

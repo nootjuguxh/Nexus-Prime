@@ -390,10 +390,10 @@ export function DuelSection() {
       <SectionHeading
         eyebrow="Command"
         title="Version duel"
-        description="Watch the current build play the preserved 0.4.0 engine, one real UCI search at a time."
+        description="Watch NEXUS 6.0.0-dev play NEXUS 5.0.0, one real UCI search at a time."
         action={
           <>
-            <span className="chip">{duel ? `${duel.candidate.label} vs ${duel.baseline.label}` : "V5 vs V4"}</span>
+            <span className="chip">{duel ? `${duel.candidate.label} vs ${duel.baseline.label}` : "V6 vs V5"}</span>
             <Pill status={duel?.status ?? "not_started"} />
           </>
         }
@@ -409,7 +409,7 @@ export function DuelSection() {
             <p className="mt-1 text-xs leading-5 text-muted" aria-live="polite">
               {duel
                 ? `${duel.candidate.label} vs ${duel.baseline.label}. Colours alternate each game; openings repeat in colour-swapped pairs.`
-                : "The current build plays the frozen 0.4.0 binary. Every move is recorded with search telemetry."}
+                : "NEXUS 6.0.0-dev plays NEXUS 5.0.0. Every move is recorded with search telemetry."}
             </p>
           </div>
           <span className="chip">{timeChip}</span>
@@ -456,20 +456,20 @@ export function DuelSection() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Stat
-          label={`${duel?.candidate.label ?? "V5"} wins`}
+          label={`${duel?.candidate.label ?? "V6"} wins`}
           value={results?.candidate_wins ?? 0}
           tone="accent"
           detail={duel?.candidate.label}
         />
         <Stat label="Draws" value={results?.draws ?? 0} detail="Threefold and fifty-move counted" />
         <Stat
-          label={`${duel?.baseline.label ?? "V4"} wins`}
+          label={`${duel?.baseline.label ?? "V5"} wins`}
           value={results?.baseline_wins ?? 0}
           tone="cyan"
           detail={duel?.baseline.label}
         />
         <Stat
-          label={`${duel?.candidate.label ?? "V5"} score`}
+          label={`${duel?.candidate.label ?? "V6"} score`}
           value={scorePercent === null ? "—" : `${scorePercent.toFixed(1)}%`}
           tone={scorePercent !== null && scorePercent >= 50 ? "accent" : "neutral"}
           detail={`95% interval ${formatInterval(duel?.score_rate_wilson_95_interval ?? null)}`}
@@ -532,8 +532,8 @@ export function DuelSection() {
                   {white ? (
                     <>
                       {white.san}{" "}
-                      <span className={engineTag(white.engine, duel?.candidate.label ?? "V5", duel?.baseline.label ?? "V4").tone}>
-                        {engineTag(white.engine, duel?.candidate.label ?? "V5", duel?.baseline.label ?? "V4").label}
+                      <span className={engineTag(white.engine, duel?.candidate.label ?? "V6", duel?.baseline.label ?? "V5").tone}>
+                        {engineTag(white.engine, duel?.candidate.label ?? "V6", duel?.baseline.label ?? "V5").label}
                       </span>
                     </>
                   ) : (
@@ -544,8 +544,8 @@ export function DuelSection() {
                   {black ? (
                     <>
                       {black.san}{" "}
-                      <span className={engineTag(black.engine, duel?.candidate.label ?? "V5", duel?.baseline.label ?? "V4").tone}>
-                        {engineTag(black.engine, duel?.candidate.label ?? "V5", duel?.baseline.label ?? "V4").label}
+                      <span className={engineTag(black.engine, duel?.candidate.label ?? "V6", duel?.baseline.label ?? "V5").tone}>
+                        {engineTag(black.engine, duel?.candidate.label ?? "V6", duel?.baseline.label ?? "V5").label}
                       </span>
                     </>
                   ) : (
@@ -644,8 +644,8 @@ export function DuelSection() {
             </div>
             <p className="mt-3 text-[11px] leading-5 text-faint">
               Both engines receive the same time control. The candidate uses the current{" "}
-              <code className="font-mono">build/nexus.exe</code>; the baseline is the preserved
-              <code className="ml-1 font-mono">build/opponents/baseline-0.4.0-v4/nexus.exe</code>.
+              <code className="font-mono">build/nexus.exe</code>; the baseline is
+              <code className="ml-1 font-mono">build/opponents/nexus-v5.0.0.exe</code>.
             </p>
             <p className="mt-2 text-[11px] leading-5 text-faint">
               Finished games are saved to <code className="font-mono">experiments/version_duel/</code>{" "}
@@ -654,12 +654,12 @@ export function DuelSection() {
           </Panel>
 
           <SearchCard
-            label={duel?.candidate.label ?? "NEXUS V5"}
+            label={duel?.candidate.label ?? "NEXUS 6.0.0-dev"}
             search={duel?.search.candidate ?? null}
             tone="accent"
           />
           <SearchCard
-            label={duel?.baseline.label ?? "NEXUS V4"}
+            label={duel?.baseline.label ?? "NEXUS 5.0.0"}
             search={duel?.search.baseline ?? null}
             tone="cyan"
           />
@@ -682,10 +682,10 @@ export function DuelSection() {
               className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-3 py-2 last:border-0"
             >
               <span className="font-mono text-xs text-slate-300">
-                Game {game.number} - {duel?.candidate.label ?? "V5"} {game.candidate_color === "w" ? "White" : "Black"}
+                Game {game.number} - {duel?.candidate.label ?? "V6"} {game.candidate_color === "w" ? "White" : "Black"}
               </span>
               <span className="text-xs text-muted">{game.opening}</span>
-              <span className={`text-xs font-semibold ${resultTone(game, duel?.candidate.label ?? "V5")}`}>{resultText(game, duel?.candidate.label ?? "V5", duel?.baseline.label ?? "V4")}</span>
+              <span className={`text-xs font-semibold ${resultTone(game, duel?.candidate.label ?? "V6")}`}>{resultText(game, duel?.candidate.label ?? "V6", duel?.baseline.label ?? "V5")}</span>
               <span className="font-mono text-[10px] text-faint">
                 {game.plies} plies - {game.termination}
               </span>

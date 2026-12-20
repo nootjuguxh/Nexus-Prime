@@ -1,10 +1,10 @@
 import { Chess, type Square } from "chess.js";
-import { type CSSProperties, useCallback, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chessboard } from "react-chessboard";
 import { useApi } from "../api";
 import { formatStockfishScore, useStockfish, type StockfishLine } from "../useStockfish";
 
-type GameMode = "nexus-stockfish" | "nexus-self" | "stockfish-self";
+type GameMode = "human-nexus" | "nexus-stockfish" | "nexus-self" | "stockfish-self";
 type EvalEngine = "nexus" | "stockfish";
 type RunState = "ready" | "running" | "paused" | "finished";
 
@@ -138,8 +138,10 @@ export function BoardSection() {
   const [history, setHistory] = useState<string[]>([]);
   const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
   const [flipped, setFlipped] = useState(false);
-  const [mode, setMode] = useState<GameMode>("nexus-stockfish");
+  const [mode, setMode] = useState<GameMode>("human-nexus");
   const [nexusColor, setNexusColor] = useState<"w" | "b">("w");
+  const [humanColor, setHumanColor] = useState<"w" | "b">("w");
+  const [copied, setCopied] = useState<string | null>(null);
   const [evalEngine, setEvalEngine] = useState<EvalEngine>("nexus");
   const [thinkingMs, setThinkingMs] = useState(400);
   const [searchDepth, setSearchDepth] = useState(12);
@@ -151,7 +153,12 @@ export function BoardSection() {
   const [error, setError] = useState<string | null>(null);
   const [savedPgn, setSavedPgn] = useState<string | null>(null);
   const [selectedMove, setSelectedMove] = useState<string | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<{ from: string; to: string } | null>(null);
   const [teacherSaved, setTeacherSaved] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (mode === "human-nexus") setFlipped(humanColor === "b");
+  }, [humanColor, mode]);
 
   const publish = useCallback((game: Chess, move: { from: string; to: string } | null) => {
     setFen(game.fen());
@@ -246,7 +253,33 @@ export function BoardSection() {
     [mode, nexusColor, nexusWhiteWorker, publish, searchDepth, stockfishBlackWorker, thinkingMs],
   );
 
+  const playNexusReply = useCallback(async () => {
+    const game = gameRef.current;
+    if (game.isGameOver()) return;
+    const fenBefore = game.fen();
+    setActiveEngine("NEXUS");
+    setError(null);
+    try {
+      const result = await requestNexus(fenBefore, thinkingMs);
+      if (gameRef.current.fen() !== fenBefore) return;
+      setNexusInfo(result);
+      const move = moveFromUci(gameRef.current, result.bestmove);
+      publish(gameRef.current, { from: move.from, to: move.to });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "NEXUS reply failed.");
+    } finally {
+      setActiveEngine(null);
+    }
+  }, [publish, thinkingMs]);
+
   const start = useCallback(async () => {
+    if (mode === "human-nexus") {
+      setError(null);
+      if (!gameRef.current.isGameOver() && gameRef.current.turn() !== humanColor) {
+        await playNexusReply();
+      }
+      return;
+    }
     if (pausedRef.current && runningRef.current) {
       pausedRef.current = false;
       setRunState("running");
@@ -275,7 +308,7 @@ export function BoardSection() {
     const promise = playLoop(session);
     loopPromiseRef.current = promise;
     await promise;
-  }, [mode, nexusWhiteWorker, playLoop, runState, stockfishBlackWorker]);
+  }, [humanColor, mode, nexusWhiteWorker, playLoop, playNexusReply, stockfishBlackWorker]);
 
   const restart = useCallback(async () => {
     const oldLoop = loopPromiseRef.current;
@@ -293,9 +326,14 @@ export function BoardSection() {
     setCandidateLines([]);
     setSavedPgn(null);
     setError(null);
+    setPendingPromotion(null);
     publish(fresh, null);
     setRunState("ready");
-  }, [nexusWhiteWorker, publish, stockfishBlackWorker]);
+    if (mode === "human-nexus") {
+      setFlipped(humanColor === "b");
+      if (humanColor === "b") void playNexusReply();
+    }
+  }, [humanColor, mode, nexusWhiteWorker, playNexusReply, publish, stockfishBlackWorker]);
 
   const analyzeCurrent = useCallback(async () => {
     const position = gameRef.current.fen();
@@ -327,20 +365,32 @@ export function BoardSection() {
   }, [evalEngine, mode, nexusWhiteWorker, searchDepth, stockfishBlackWorker, thinkingMs]);
 
   const makeManualMove = useCallback(
-    (from: string, to: string) => {
+    (from: string, to: string, promotion?: string) => {
       if (runningRef.current || activeEngine) return false;
+      if (mode === "human-nexus" && gameRef.current.turn() !== humanColor) return false;
       try {
         const game = gameRef.current;
         const piece = game.get(from as Square);
-        const promotion = piece?.type === "p" && (to.endsWith("8") || to.endsWith("1")) ? "q" : undefined;
-        const move = game.move({ from, to, promotion });
+        const needsPromotion = piece?.type === "p" && (to.endsWith("8") || to.endsWith("1"));
+        if (needsPromotion && !promotion) {
+          const legal = game.moves({ square: from as Square, verbose: true }).some((move) => move.to === to);
+          if (!legal) return false;
+          setPendingPromotion({ from, to });
+          setSelectedMove(null);
+          return true;
+        }
+        const move = game.move({ from, to, promotion: needsPromotion ? promotion : undefined });
+        setPendingPromotion(null);
         publish(game, { from: move.from, to: move.to });
+        if (mode === "human-nexus" && !game.isGameOver() && game.turn() !== humanColor) {
+          void playNexusReply();
+        }
         return true;
       } catch {
         return false;
       }
     },
-    [activeEngine, publish],
+    [activeEngine, humanColor, mode, playNexusReply, publish],
   );
 
   const onSquareClick = useCallback((square: string) => {
@@ -366,7 +416,9 @@ export function BoardSection() {
 
   const recommendedMoveArrow = evalEngine === "stockfish" && stockfishInfo?.fen === fen
     ? stockfishInfo.line.pv[0]
-    : undefined;
+    : evalEngine === "nexus" && nexusInfo?.fen === fen
+      ? nexusInfo.bestmove
+      : undefined;
 
   const boardOptions = useMemo(
     () => ({
@@ -408,11 +460,13 @@ export function BoardSection() {
   const currentScoreLabel = evalEngine === "nexus"
     ? nexusInfo ? engineScoreLabel(nexusInfo) : "—"
     : stockfishInfo ? formatStockfishScore(stockfishInfo.line) : "—";
-  const activeModeName = mode === "nexus-stockfish"
-    ? "NEXUS vs Stockfish"
-    : mode === "nexus-self"
-      ? "NEXUS self-play"
-      : "Stockfish self-play";
+  const activeModeName = mode === "human-nexus"
+    ? "Play against NEXUS"
+    : mode === "nexus-stockfish"
+      ? "NEXUS vs Stockfish"
+      : mode === "nexus-self"
+        ? "NEXUS self-play"
+        : "Stockfish self-play";
   const currentTurnLabel = currentGame.turn() === "w" ? "White" : "Black";
 
   const loadFen = () => {
@@ -425,7 +479,11 @@ export function BoardSection() {
       setStockfishInfo(null);
       setCandidateLines([]);
       setTeacherSaved(null);
+      setPendingPromotion(null);
       publish(next, null);
+      if (mode === "human-nexus" && !next.isGameOver() && next.turn() !== humanColor) {
+        void playNexusReply();
+      }
     } catch {
       setError("That FEN is invalid.");
     }
@@ -435,9 +493,23 @@ export function BoardSection() {
     if (runningRef.current || activeEngine) return;
     const game = gameRef.current;
     game.undo();
+    if (mode === "human-nexus" && game.history().length > 0 && game.turn() !== humanColor) {
+      game.undo();
+    }
     setNexusInfo(null);
     setStockfishInfo(null);
+    setPendingPromotion(null);
     publish(game, null);
+  };
+
+  const copyText = async (label: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(label);
+      window.setTimeout(() => setCopied((current) => (current === label ? null : current)), 1600);
+    } catch {
+      setError(`Could not copy ${label}.`);
+    }
   };
 
   const saveGame = async () => {
@@ -495,6 +567,9 @@ export function BoardSection() {
       const move = moveFromUci(gameRef.current, uci);
       publish(gameRef.current, { from: move.from, to: move.to });
       setError(null);
+      if (mode === "human-nexus" && !gameRef.current.isGameOver() && gameRef.current.turn() !== humanColor) {
+        void playNexusReply();
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Candidate move could not be played.");
     }
@@ -513,7 +588,13 @@ export function BoardSection() {
               Chess laboratory
             </div>
             <h2 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">{activeModeName}</h2>
-            <p className="mt-1 text-sm text-slate-400">{statusText(currentGame)}</p>
+            <p className="mt-1 text-sm text-slate-400">
+              {mode === "human-nexus" && !currentGame.isGameOver()
+                ? currentGame.turn() === humanColor
+                  ? `${statusText(currentGame)} · your move`
+                  : `${statusText(currentGame)} · NEXUS to move`
+                : statusText(currentGame)}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="mr-1 text-xs font-medium text-slate-400" htmlFor="eval-provider">Evaluation</label>
@@ -527,6 +608,7 @@ export function BoardSection() {
               <option value="stockfish">Stockfish 19.0.2</option>
             </select>
             <button type="button" className={quietButton} onClick={() => setFlipped((value) => !value)}>Flip board</button>
+            <button type="button" className={quietButton} onClick={() => void copyText("FEN", fen)}>Copy FEN</button>
           </div>
         </div>
 
@@ -538,14 +620,48 @@ export function BoardSection() {
                 <Chessboard options={boardOptions} />
               </div>
             </div>
+            {pendingPromotion ? (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-2">
+                <span className="text-xs text-emerald-100">Promote pawn</span>
+                {(["q", "r", "b", "n"] as const).map((piece) => (
+                  <button
+                    key={piece}
+                    type="button"
+                    className={quietButton}
+                    onClick={() => makeManualMove(pendingPromotion.from, pendingPromotion.to, piece)}
+                  >
+                    {piece === "q" ? "Queen" : piece === "r" ? "Rook" : piece === "b" ? "Bishop" : "Knight"}
+                  </button>
+                ))}
+                <button type="button" className={quietButton} onClick={() => setPendingPromotion(null)}>Cancel</button>
+              </div>
+            ) : null}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-sm">
-                <span className={`h-2 w-2 rounded-full ${runState === "running" ? "animate-pulse bg-emerald-400" : "bg-slate-600"}`} />
-                <span className="text-slate-300">{activeEngine ? `${activeEngine} thinking` : runState === "paused" ? "Match paused" : runState === "finished" ? "Game complete" : "Ready"}</span>
+                <span className={`h-2 w-2 rounded-full ${runState === "running" || activeEngine ? "animate-pulse bg-emerald-400" : "bg-slate-600"}`} />
+                <span className="text-slate-300">
+                  {activeEngine
+                    ? `${activeEngine} thinking`
+                    : mode === "human-nexus"
+                      ? currentGame.isGameOver()
+                        ? "Game complete"
+                        : currentGame.turn() === humanColor
+                          ? "Your move"
+                          : "Waiting for NEXUS"
+                      : runState === "paused"
+                        ? "Match paused"
+                        : runState === "finished"
+                          ? "Game complete"
+                          : "Ready"}
+                </span>
                 {runState === "running" ? <span className="text-slate-500">· {currentTurnLabel} to move</span> : null}
               </div>
               <div className="flex flex-wrap gap-2">
-                {runState === "running" ? (
+                {mode === "human-nexus" ? (
+                  <button type="button" className="inline-flex items-center justify-center rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-[#082019] shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-300" onClick={() => void start()} disabled={activeEngine !== null || currentGame.isGameOver() || currentGame.turn() === humanColor}>
+                    Ask NEXUS to move
+                  </button>
+                ) : runState === "running" ? (
                   <button type="button" className={quietButton} onClick={pause}>Pause after move</button>
                 ) : runState === "paused" ? (
                   <button type="button" className={`${quietButton} border-emerald-400/30 text-emerald-200`} onClick={() => void start()}>Resume</button>
@@ -555,7 +671,9 @@ export function BoardSection() {
                   </button>
                 )}
                 <button type="button" className={quietButton} onClick={() => void restart()} disabled={runState === "ready" && currentGame.history().length === 0}>Restart</button>
-                <button type="button" className={quietButton} onClick={stop} disabled={!runningRef.current}>Stop</button>
+                {mode === "human-nexus" ? null : (
+                  <button type="button" className={quietButton} onClick={stop} disabled={!runningRef.current}>Stop</button>
+                )}
               </div>
             </div>
           </div>
@@ -572,11 +690,20 @@ export function BoardSection() {
                 <label className="text-xs text-slate-400">
                   Game mode
                   <select value={mode} onChange={(event) => setMode(event.target.value as GameMode)} disabled={runState === "running" || runState === "paused"} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#0d1116] px-3 py-2.5 text-sm text-slate-100">
+                    <option value="human-nexus">Play against NEXUS</option>
                     <option value="nexus-stockfish">NEXUS vs Stockfish</option>
                     <option value="nexus-self">NEXUS vs NEXUS</option>
                     <option value="stockfish-self">Stockfish vs Stockfish</option>
                   </select>
                 </label>
+                {mode === "human-nexus" ? (
+                  <label className="text-xs text-slate-400">
+                    You play
+                    <select value={humanColor} onChange={(event) => setHumanColor(event.target.value as "w" | "b")} disabled={activeEngine !== null || history.length > 0} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#0d1116] px-3 py-2.5 text-sm text-slate-100">
+                      <option value="w">White</option><option value="b">Black</option>
+                    </select>
+                  </label>
+                ) : null}
                 {mode === "nexus-stockfish" ? (
                   <label className="text-xs text-slate-400">
                     NEXUS plays
@@ -636,8 +763,10 @@ export function BoardSection() {
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <input value={fenDraft} onChange={(event) => setFenDraft(event.target.value)} aria-label="FEN position" placeholder="Paste FEN position" className="min-w-[220px] flex-1 rounded-lg border border-white/10 bg-[#0d1116] px-3 py-2 font-mono text-xs text-slate-200 outline-none focus:border-emerald-400/40" />
             <button type="button" className={quietButton} onClick={loadFen} disabled={runState === "running"}>Load FEN</button>
+            <button type="button" className={quietButton} onClick={() => void copyText("PGN", currentGame.pgn() || fen)} disabled={history.length === 0}>Copy PGN</button>
             <button type="button" className={quietButton} onClick={() => void saveGame()} disabled={!currentGame.isGameOver()}>Save PGN</button>
           </div>
+          {copied ? <p className="mt-2 text-xs text-emerald-300">Copied {copied}.</p> : null}
           {savedPgn ? <p className="mt-2 text-xs text-emerald-300">Saved: {savedPgn}</p> : null}
           {currentGame.isGameOver() ? <p className="mt-2 text-sm font-medium text-emerald-200">{statusText(currentGame)}</p> : null}
         </section>
@@ -674,6 +803,9 @@ export function BoardSection() {
               <p className="font-mono text-lg text-emerald-100">{engineScoreLabel(providerInfo)} <span className="text-xs text-slate-500">White perspective</span></p>
               <p className="mt-2 font-mono text-xs text-slate-400">Best: {providerInfo.bestmove}</p>
               <p className="mt-2 font-mono text-xs leading-5 text-slate-500">{providerInfo.pv || "Principal variation unavailable"}</p>
+              <button type="button" className={`${quietButton} mt-3`} onClick={() => playCandidate(providerInfo.bestmove)} disabled={runState === "running" || activeEngine !== null}>
+                Play NEXUS best move
+              </button>
             </div>
           ) : (
             <p className="rounded-lg bg-[#10151a] px-3 py-5 text-sm text-slate-500">Analyze the current position to display real {evalEngine === "nexus" ? "NEXUS" : "Stockfish"} evaluation and search information.</p>

@@ -1,5 +1,46 @@
 # Changelog
 
+## V6 development - 6.0.0-dev (2026-12-20)
+
+### Added
+
+- V6 `NXNNUE02` `(768→256)×2→1` loader and incremental accumulator in
+  `engine/chess/nnue_v6.hpp`, with C++ `nnue` tests for refresh parity,
+  apply/undo across capture, en passant, promotion, and castling, and a depth-3
+  search.
+- Mixed-source NNUE labeling: `scripts/label_nnue_positions.py --source mixed`
+  with `--pgn-root` and `--pgn-stride`, yielding
+  `datasets/processed/v6_nnue_labels_mixed.jsonl` (60k rows, 65.9% non-zero
+  material balance).
+- Parameterized `scripts/run_nnue_ab.ps1` (`-EvalFile`, `-Rounds`, `-Pgn`,
+  `-NNUEWeight`; default 25 rounds / 50 games).
+- Opt-in hybrid HCE+NNUE evaluation via UCI `NNUEWeight` (0..100, default 100):
+  `(HCE*(100-w) + NNUE*w)/100` when `UseNNUE=true`; weight 0 is HCE and weight
+  100 is pure NNUE. The `nnue` test covers invalid weights and hybrid searches.
+- Dashboard docs entries `v6-experiments` and `v6-setup`; Training Centre now
+  reports the V6 NNUE candidate A/B outcomes instead of the stale 4184-label
+  first-net summary.
+
+### Changed
+
+- `ai/train_nnue.py` accepts repeated `--dataset` paths, `--lr`, and
+  `--min-lr-ratio` (cosine annealing; `1.0` keeps constant LR).
+- Pure V6 NNUE candidates are rejected for default play: the 500k UHO net lost
+  0-49-1 and the 24-epoch mixed retrain lost 0-6-4 to HCE in measured A/B
+  matches. `UseNNUE` stays `false`.
+- Hybrid screening with the mixed net is promising but provisional:
+  `NNUEWeight=25` scored 2-1-7 (55.0%) over 10 games; `NNUEWeight=50` scored
+  4-2-4 (60.0%) over 10 games and 8-3-9 (62.5%) over 20 games (Elo +88.74
+  +/- 95.36, LOS 97.51%), with 3 time forfeits in the 20-game sample (17 normal
+  games: 6-2-9, 61.76%).
+
+### Verification
+
+- CTest 7/7 passing; standard perft 6/6 exact; depth-8 startpos probe confirms
+  hybrid weight 0 reproduces HCE score/nodes/PV exactly.
+- Full commands, SHA-256 hashes, PGN audits, and diagnostics are recorded in
+  `docs/V6_EXPERIMENTS.md` Phases 2.3-2.4.
+
 ## V5 closure - 5.0.0 internal engineering baseline (2026-12-19)
 
 ### Added

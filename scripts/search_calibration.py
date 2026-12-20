@@ -69,9 +69,12 @@ class UciEngine:
             self.send("isready")
             self.read_until("readyok")
 
-    def search(self, fen: str, movetime: int) -> int:
+    def search(self, fen: str, movetime: int, nodes: int = 0) -> int:
         self.send(f"position fen {fen}")
-        self.send(f"go movetime {movetime}")
+        if nodes > 0:
+            self.send(f"go nodes {nodes}")
+        else:
+            self.send(f"go movetime {movetime}")
         score = 0
         while True:
             assert self.proc.stdout is not None
@@ -132,13 +135,21 @@ def main() -> int:
     parser.add_argument("--pgn", type=Path, default=ec.DEFAULT_PGN)
     parser.add_argument("--engine", type=Path, default=ec.DEFAULT_ENGINE)
     parser.add_argument("--movetime", type=int, default=50)
+    parser.add_argument("--nodes", type=int, default=0,
+                        help="fixed-node deterministic search; overrides --movetime")
+    parser.add_argument("--dataset", type=Path, default=None,
+                        help="JSONL dataset with fen/sf/split/quiet fields")
+    parser.add_argument("--split", choices=("all", "train", "heldout"), default="all")
     parser.add_argument("--limit", type=int, default=0,
                         help="evenly spaced subset size for quick checks")
     parser.add_argument("--option", action="append", default=[],
                         help="UCI option as NAME=VALUE (repeatable)")
     args = parser.parse_args()
 
-    labels = ec.collect_positions(args.pgn)
+    if args.dataset is not None:
+        labels = load_jsonl_dataset(args.dataset, args.split)
+    else:
+        labels = ec.collect_positions(args.pgn)
     if args.limit and args.limit < len(labels):
         step = len(labels) / args.limit
         labels = [labels[int(i * step)] for i in range(args.limit)]
@@ -149,20 +160,41 @@ def main() -> int:
     engine = UciEngine(args.engine)
     try:
         engine.start(args.option)
-        predictions = [engine.search(item["fen"], args.movetime) for item in labels]
+        predictions = [
+            engine.search(item["fen"], args.movetime, args.nodes) for item in labels
+        ]
     finally:
         engine.close()
 
+    mode = f"{args.nodes} nodes" if args.nodes > 0 else f"{args.movetime} ms"
     subsets = [("all", list(range(len(labels))))]
     subsets.append(("quiet", [i for i, item in enumerate(labels) if item["quiet"]]))
     subsets.append(("balanced |SF|<=100",
                     [i for i, item in enumerate(labels) if abs(item["sf"]) <= 100]))
     for title, indices in subsets:
         if indices:
-            print_metrics(f"{title} ({args.movetime} ms)",
+            print_metrics(f"{title} ({mode})",
                           metrics([labels[i] for i in indices],
                                   [predictions[i] for i in indices]))
     return 0
+
+
+def load_jsonl_dataset(path: Path, split: str):
+    import json
+    labels = []
+    with path.open(encoding="utf-8") as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            item = json.loads(line)
+            if split != "all" and item.get("split") != split:
+                continue
+            labels.append({
+                "fen": item["fen"],
+                "sf": int(item["sf"]),
+                "quiet": bool(item.get("quiet", True)),
+            })
+    return labels
 
 
 if __name__ == "__main__":

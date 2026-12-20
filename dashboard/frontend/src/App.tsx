@@ -50,7 +50,7 @@ export function App() {
     <Shell section={section} onSection={choose} overview={overview.data}>
       {overview.error && !overview.data ? (
         <Notice tone="danger">
-          The project API is not reachable. Start it with <code className="font-mono">scripts/start_dashboard.ps1</code>.
+          The project API is not reachable. Start it with <code className="font-mono">.\.venv\Scripts\python.exe scripts\dashboard_duel_v5.py</code>.
         </Notice>
       ) : null}
       {section === "overview" ? <OverviewSection /> : null}

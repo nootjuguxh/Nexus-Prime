@@ -15,8 +15,8 @@ interface ComparisonRun {
 
 export function EngineComparisonSection() {
   const duel = useApi<ComparisonRun | null>("/api/duel/current");
-  const [left, setLeft] = useState("0.3.0");
-  const [right, setRight] = useState("0.5.0");
+  const [left, setLeft] = useState("5.0.0");
+  const [right, setRight] = useState("6.0.0-dev");
 
   const compatible = useMemo(() => left !== right, [left, right]);
   const run = duel.data;
@@ -49,6 +49,8 @@ export function EngineComparisonSection() {
               <option>0.3.0</option>
               <option>0.4.0-dev</option>
               <option>0.5.0</option>
+              <option>5.0.0</option>
+              <option>6.0.0-dev</option>
             </select>
           </label>
           <span className="pb-2 text-center font-mono text-xs text-faint">VERSUS</span>
@@ -60,6 +62,8 @@ export function EngineComparisonSection() {
               <option>0.3.0</option>
               <option>0.4.0-dev</option>
               <option>0.5.0</option>
+              <option>5.0.0</option>
+              <option>6.0.0-dev</option>
             </select>
           </label>
         </div>
@@ -89,7 +93,7 @@ export function EngineComparisonSection() {
           </Panel>
         </>
       ) : (
-        <EmptyState title="No compatible version match is selected" detail="Saved V5 duel data can appear here once the selected identities match the existing run configuration." />
+        <EmptyState title="No compatible version match is selected" detail="Saved duel data can appear here once the selected identities match the existing run configuration." />
       )}
     </div>
   );

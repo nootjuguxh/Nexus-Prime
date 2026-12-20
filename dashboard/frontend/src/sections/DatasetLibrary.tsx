@@ -71,7 +71,7 @@ export function DatasetLibrarySection() {
 
   return (
     <div className="space-y-5">
-      <SectionHeading eyebrow="Data inventory" title="Dataset Library" description="Validated V4 manifests discovered by the backend, plus projected external sources." action={<><span className="chip border-accent/25 text-accent">Live registry</span><button className="btn btn-ghost" disabled>Import dataset</button></>} />
+      <SectionHeading eyebrow="Data inventory" title="Dataset Library" description="Live processed-file usage from this workspace, plus registered manifests and projected external sources. V6 NNUE labels live under datasets/processed." action={<><span className="chip border-accent/25 text-accent">Live registry</span><button className="btn btn-ghost" disabled>Import dataset</button></>} />
       {ai.error ? <Notice tone="warn">Live dataset usage unavailable: {ai.error}</Notice> : null}
       {inventory.error ? <Notice tone="warn">Dataset registry unavailable: {inventory.error}</Notice> : null}
       {inventory.data ? (

@@ -1,4 +1,4 @@
-"""Run the NEXUS dashboard with V5 as candidate and the V4 release as baseline.
+"""Run the NEXUS dashboard with V6 as candidate and the V5 release as baseline.
 
 This imports the existing dashboard backend read-only and overrides only the
 duel and rating runners' engine paths and data root. Stockfish rating matches
@@ -26,9 +26,9 @@ import app.duel_service as duel  # noqa: E402
 
 duel.ROOT = V5_ROOT
 duel.CANDIDATE_PATH = V5_ROOT / "build" / "nexus.exe"
-duel.BASELINE_PATH = V5_ROOT / "build" / "opponents" / "baseline-0.4.0-v4" / "nexus.exe"
-duel.CANDIDATE_LABEL = "NEXUS V5"
-duel.BASELINE_LABEL = "NEXUS 0.4.0 (V4)"
+duel.BASELINE_PATH = V5_ROOT / "build" / "opponents" / "nexus-v5.0.0.exe"
+duel.CANDIDATE_LABEL = "NEXUS 6.0.0-dev"
+duel.BASELINE_LABEL = "NEXUS 5.0.0"
 
 import app.rating_service as rating  # noqa: E402
 
@@ -100,6 +100,8 @@ main.DOCS_DIR = paths.DOCS_DIR
 main.DATASETS_DIR = paths.DATASETS_DIR
 main.FRONTEND_DIST = paths.FRONTEND_DIST
 main.DOCS = [
+    {"slug": "v6-experiments", "title": "V6 experiments", "group": "V6", "file": "V6_EXPERIMENTS.md"},
+    {"slug": "v6-setup", "title": "V6 setup", "group": "V6", "file": "V6_SETUP.md"},
     {"slug": "v5-vision", "title": "V5 vision", "group": "V5", "file": "V5_VISION.md"},
     {"slug": "v5-architecture", "title": "V5 architecture", "group": "V5", "file": "V5_ARCHITECTURE.md"},
     {"slug": "v5-baseline-audit", "title": "V5 baseline audit", "group": "V5", "file": "V5_BASELINE_AUDIT.md"},
